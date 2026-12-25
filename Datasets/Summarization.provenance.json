@@ -1,0 +1,27 @@
+{
+  "dataset": "CNN/DailyMail",
+  "hf_repo": "abisee/cnn_dailymail",
+  "config": "3.0.0",
+  "split": "test",
+  "hf_revision": "96df5e686bee6baa90b8bee7c28b81fa3fa6223d",
+  "files": [
+    "3.0.0/test-00000-of-00001.parquet"
+  ],
+  "download_method": "huggingface_hub parquet",
+  "rows_in_split": 11490,
+  "rows_written": 11490,
+  "sample": "all",
+  "seed": null,
+  "verified_against": "abisee/cnn-dailymail url_lists/all_test.txt @ b15ad0a (SHA-1 of URLs)",
+  "columns": {
+    "text": "article",
+    "summary": "highlights"
+  },
+  "csv_sha256": "dcd6e7cc49342f154987aea7aafaf558ee4145e4123d5cd45b49258f37c3e8be",
+  "created_utc": "2026-10-23T02:24:52.812961+00:00",
+  "citation": [
+    "Hermann et al. (2015). Teaching Machines to Read and Comprehend. NeurIPS.",
+    "See, Liu & Manning (2017). Get To The Point: Summarization with Pointer-Generator Networks. ACL."
+  ],
+  "license": "Apache-2.0"
+}

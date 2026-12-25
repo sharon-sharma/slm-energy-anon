@@ -1,0 +1,7 @@
+Model,Task,socialiqa_accuracy,accuracy_strict,valid_answer_rate,n,majority_choice_baseline,pred_share_1,pred_share_2,pred_share_3
+gemma-2b,SocialIQA,0.3311,0.3311,1.0,5862,0.3362,0.9964,0.0031,0.0005
+mobilellm,SocialIQA,0.3296,0.3296,1.0,5862,0.3362,0.9995,0.0,0.0005
+olmo-1b,SocialIQA,0.3245,0.3245,0.9852,5862,0.3362,0.999,0.0,0.001
+phi3-mini,SocialIQA,0.74,0.74,1.0,5862,0.3362,0.3495,0.3296,0.3209
+qwen2.5-3b,SocialIQA,0.7001,0.7001,1.0,5862,0.3362,0.3623,0.3511,0.2866
+tinyllama,SocialIQA,0.328,0.2728,0.9959,5862,0.3362,1.0,0.0,0.0

@@ -1,0 +1,46 @@
+run_experiment.sh
+SETUP.md
+
+.scratch_local/
+benchmark_results/
+*.scratch/
+
+# --- HF / model / compiler caches ---
+hf_cache/
+.cache/
+.triton/
+**/hf_cache/
+
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+venv/
+.venv/
+env/
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- SLURM job logs (kept on scratch, not tracked) ---
+logs/
+*.out
+*.err
+
+# --- OS junk ---
+.DS_Store
+Thumbs.db
+
+# --- editor/IDE ---
+.vscode/
+.idea/
+*.swp
+
+# --- secrets ---
+secrets.env
+secrets.*.env
+.env
+*.token

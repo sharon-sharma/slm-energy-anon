@@ -1,0 +1,7 @@
+log,gpu,busy_samples,temp_mean_c,temp_p95_c,temp_max_c,sm_clock_median_mhz,sm_clock_min_mhz,max_sm_clock_mhz,pct_thermal_slowdown,pct_hw_slowdown,pct_power_cap
+thermal_gemma-2b_4162111,NVIDIA L40S,66443,51.5,55.0,60,2520,1155,2520,0.0,0.0,0.367
+thermal_mobilellm_4162112,NVIDIA L40S,173323,38.6,40.0,45,2520,0,2520,0.0,0.0,0.0
+thermal_olmo-1b_4162109,NVIDIA L40S,51692,48.3,50.0,56,2520,1260,2520,0.0,0.0,0.019
+thermal_phi3-mini_4162110,NVIDIA L40S,75251,57.7,61.0,67,2520,0,2520,0.0,0.0,14.048
+thermal_qwen2.5-3b_4162108,NVIDIA L40S,63881,51.7,57.0,63,2520,1125,2520,0.0,0.0,0.683
+thermal_tinyllama_4162107,NVIDIA L40S,71631,47.9,49.0,57,2520,1260,2520,0.0,0.0,0.004

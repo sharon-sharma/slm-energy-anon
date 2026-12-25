@@ -1,0 +1,115 @@
+{
+  "code_version": "2026-11-official-mmlu-v6-leadin+24fc32ef1d8e",
+  "git_commit": "unknown",
+  "git_dirty": true,
+  "started": "2026-11-24T01:40:53.767513",
+  "args": {
+    "models": [
+      "mobilellm"
+    ],
+    "datasets": [
+      "Datasets/HumanEval.csv",
+      "Datasets/MMLU.csv",
+      "Datasets/PIQA.csv",
+      "Datasets/SocialIQA.csv",
+      "Datasets/Summarization.csv",
+      "Datasets/QuestionAnswer.csv"
+    ],
+    "num_samples": -1,
+    "num_runs": 1,
+    "output": "benchmark_results",
+    "final_dir": "combined_results",
+    "random_seed": 42,
+    "list_models": false,
+    "device": "cuda",
+    "scoring": "both",
+    "mc_max_new_tokens": null,
+    "code_max_new_tokens": null,
+    "code_decoding": "greedy",
+    "code_temperature": 0.2,
+    "summ_stops": true,
+    "answer_stops": true,
+    "code_prompt": "auto",
+    "summ_max_chars": 1500,
+    "max_input_tokens": 1500,
+    "legacy_templates": false,
+    "energy_window_s": 5.0,
+    "energy_attribution": "power",
+    "power_poll_ms": 10.0,
+    "idle_duration_s": 10.0,
+    "idle_settle_s": 5.0,
+    "warmup": 3,
+    "calibrate_n": 0,
+    "calibrate_reps": 50,
+    "no_resume": false
+  },
+  "host": "node08",
+  "python": "3.11.15 (main, Mar 11 2026, 17:20:07) [GCC 14.3.0]",
+  "torch": "2.9.0+cu128",
+  "cuda": "12.8",
+  "device": "cuda",
+  "models": {
+    "mobilellm": {
+      "name": "facebook/MobileLLM-1B",
+      "revision": "7c59a43d2b2c3ecae58b89a69a253d7a385c67c7",
+      "dtype": "torch.bfloat16",
+      "num_parameters": 1005461760,
+      "num_parameters_text": 1005461760,
+      "idle": {
+        "HumanEval.csv|generative|run1": {
+          "idle_power_w": 87.74403531879129,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.099478520452976
+        },
+        "MMLU.csv|generative|run1": {
+          "idle_power_w": 88.33203156307576,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.099643178284168
+        },
+        "MMLU.csv|loglik|run1": {
+          "idle_power_w": 88.63087977718932,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.099696654826403
+        },
+        "PIQA.csv|generative|run1": {
+          "idle_power_w": 89.20210959743203,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.100758872926235
+        },
+        "PIQA.csv|loglik|run1": {
+          "idle_power_w": 88.6290135186867,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.099446721374989
+        },
+        "SocialIQA.csv|generative|run1": {
+          "idle_power_w": 88.61734781516604,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.097955107688904
+        },
+        "SocialIQA.csv|loglik|run1": {
+          "idle_power_w": 88.57821723919739,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.100519381463528
+        },
+        "Summarization.csv|generative|run1": {
+          "idle_power_w": 88.64197870075397,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.10053039342165
+        },
+        "QuestionAnswer.csv|generative|run1": {
+          "idle_power_w": 86.76002939452866,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.100515250116587
+        }
+      }
+    }
+  },
+  "transformers": "4.57.6",
+  "gpu_name": "NVIDIA H100 NVL",
+  "energy_counter_supported": true,
+  "instant_power_supported": true,
+  "counter_update_period_s": 0.09998258575797081,
+  "nvidia_driver": "570.158.01",
+  "power_limit_w": 400.0,
+  "finished": "2026-11-24T18:16:36.251934"
+}

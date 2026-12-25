@@ -1,0 +1,203 @@
+{
+  "code_version": "2026-10-energy-windows-v4-resume+c7e386787e7d",
+  "git_commit": "unknown",
+  "git_dirty": true,
+  "started": "2026-10-30T14:14:44.360523",
+  "args": {
+    "models": [
+      "mobilellm"
+    ],
+    "datasets": [
+      "Datasets/HumanEval.csv",
+      "Datasets/MMLU.csv",
+      "Datasets/PIQA.csv",
+      "Datasets/SocialIQA.csv",
+      "Datasets/Summarization.csv",
+      "Datasets/QuestionAnswer.csv"
+    ],
+    "num_samples": -1,
+    "num_runs": 3,
+    "output": "benchmark_results",
+    "final_dir": "combined_results",
+    "random_seed": 42,
+    "list_models": false,
+    "device": "cuda",
+    "scoring": "both",
+    "mc_max_new_tokens": null,
+    "code_max_new_tokens": null,
+    "code_decoding": "greedy",
+    "code_temperature": 0.2,
+    "summ_stops": true,
+    "answer_stops": true,
+    "code_prompt": "auto",
+    "summ_max_chars": 1500,
+    "max_input_tokens": 1500,
+    "legacy_templates": false,
+    "energy_window_s": 5.0,
+    "energy_attribution": "power",
+    "power_poll_ms": 10.0,
+    "idle_duration_s": 10.0,
+    "idle_settle_s": 5.0,
+    "warmup": 3,
+    "calibrate_n": 0,
+    "calibrate_reps": 50,
+    "no_resume": false
+  },
+  "host": "node05",
+  "python": "3.11.15 (main, Mar 11 2026, 17:20:07) [GCC 14.3.0]",
+  "torch": "2.9.0+cu128",
+  "cuda": "12.8",
+  "device": "cuda",
+  "models": {
+    "mobilellm": {
+      "name": "facebook/MobileLLM-1B",
+      "revision": "7c59a43d2b2c3ecae58b89a69a253d7a385c67c7",
+      "dtype": "torch.bfloat16",
+      "idle": {
+        "HumanEval.csv|generative|run1": {
+          "idle_power_w": 81.99174846779131,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.096320855082013
+        },
+        "HumanEval.csv|generative|run2": {
+          "idle_power_w": 82.31255756237307,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.098143279901706
+        },
+        "HumanEval.csv|generative|run3": {
+          "idle_power_w": 82.18463234129308,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.097751566907391
+        },
+        "MMLU.csv|generative|run1": {
+          "idle_power_w": 82.12920178988598,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.097857789020054
+        },
+        "MMLU.csv|generative|run2": {
+          "idle_power_w": 83.08198365974754,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.096111853024922
+        },
+        "MMLU.csv|generative|run3": {
+          "idle_power_w": 82.68734317533038,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.098050897940993
+        },
+        "MMLU.csv|loglik|run1": {
+          "idle_power_w": 82.98823475843238,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.095961221959442
+        },
+        "MMLU.csv|loglik|run2": {
+          "idle_power_w": 83.17289290419002,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.097965462948196
+        },
+        "MMLU.csv|loglik|run3": {
+          "idle_power_w": 83.43818318168262,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.097451405017637
+        },
+        "PIQA.csv|generative|run1": {
+          "idle_power_w": 82.66575762753031,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.096441670088097
+        },
+        "PIQA.csv|generative|run2": {
+          "idle_power_w": 82.39234953642679,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.09626506199129
+        },
+        "PIQA.csv|generative|run3": {
+          "idle_power_w": 82.58610443763418,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.095669309957884
+        },
+        "PIQA.csv|loglik|run1": {
+          "idle_power_w": 83.36863355753266,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.09761062497273
+        },
+        "PIQA.csv|loglik|run2": {
+          "idle_power_w": 83.21771097416776,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.096108029945754
+        },
+        "PIQA.csv|loglik|run3": {
+          "idle_power_w": 82.50233360908932,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.097556803026237
+        },
+        "SocialIQA.csv|generative|run1": {
+          "idle_power_w": 82.38425243815001,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.096067821024917
+        },
+        "SocialIQA.csv|generative|run2": {
+          "idle_power_w": 82.19605819422551,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.098306637024507
+        },
+        "SocialIQA.csv|generative|run3": {
+          "idle_power_w": 82.22569012071509,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.095603925990872
+        },
+        "SocialIQA.csv|loglik|run1": {
+          "idle_power_w": 82.37907889921236,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.095730750006624
+        },
+        "SocialIQA.csv|loglik|run2": {
+          "idle_power_w": 82.46683638049268,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.09556127700489
+        },
+        "SocialIQA.csv|loglik|run3": {
+          "idle_power_w": 82.53504410650123,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.098219598992728
+        },
+        "Summarization.csv|generative|run1": {
+          "idle_power_w": 82.50247465757627,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.09833951597102
+        },
+        "Summarization.csv|generative|run2": {
+          "idle_power_w": 83.27392666372505,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.095909172086976
+        },
+        "Summarization.csv|generative|run3": {
+          "idle_power_w": 83.40818453329162,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.096011616988108
+        },
+        "QuestionAnswer.csv|generative|run1": {
+          "idle_power_w": 83.51443432239627,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.09596732398495
+        },
+        "QuestionAnswer.csv|generative|run2": {
+          "idle_power_w": 83.26287958468181,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.09550719591789
+        },
+        "QuestionAnswer.csv|generative|run3": {
+          "idle_power_w": 83.42127460909414,
+          "idle_method": "hw_counter",
+          "idle_duration_s": 10.096309412037954
+        }
+      }
+    }
+  },
+  "transformers": "4.57.6",
+  "gpu_name": "NVIDIA L40S",
+  "energy_counter_supported": true,
+  "instant_power_supported": true,
+  "counter_update_period_s": 0.0998459120746702,
+  "nvidia_driver": "570.158.01",
+  "power_limit_w": 350.0,
+  "finished": "2026-11-01T14:12:50.761277"
+}

@@ -1,0 +1,7 @@
+Model,acc,acc_norm,n,headline_metric,piqa_accuracy,acc_norm_std_over_runs,pred_share_1,pred_share_2
+gemma-2b,0.7671,0.7835,5514,acc_norm,0.7835,0.0,0.5071,0.4929
+mobilellm,0.7301,0.7269,5514,acc_norm,0.7269,0.0,0.4962,0.5038
+olmo-1b,0.7503,0.7524,5514,acc_norm,0.7524,0.0,0.5033,0.4967
+phi3-mini,0.8058,0.8156,5514,acc_norm,0.8156,0.0,0.4913,0.5087
+qwen2.5-3b,0.7835,0.79,5514,acc_norm,0.79,0.0,0.4984,0.5016
+tinyllama,0.7421,0.747,5514,acc_norm,0.747,0.0,0.4978,0.5022

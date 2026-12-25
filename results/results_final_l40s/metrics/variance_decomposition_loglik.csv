@@ -1,0 +1,7 @@
+Factor,Energy_Metric,Eta_Squared,N_Groups,N_Observations,Scale
+Model,GPU_Energy_Joules_IdleCorrected,0.0591,12,1191528,raw
+Dataset,GPU_Energy_Joules_IdleCorrected,0.4823,6,1191528,raw
+Model_x_Dataset,GPU_Energy_Joules_IdleCorrected,0.6478,72,1191528,raw
+Model,GPU_Energy_Joules_IdleCorrected,0.0404,12,1191528,log10
+Dataset,GPU_Energy_Joules_IdleCorrected,0.8602,6,1191528,log10
+Model_x_Dataset,GPU_Energy_Joules_IdleCorrected,0.9125,72,1191528,log10

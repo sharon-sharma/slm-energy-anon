@@ -1,0 +1,15 @@
+transformers>=4.53
+accelerate>=0.30
+huggingface_hub>=0.23
+pyarrow
+sentencepiece
+protobuf
+tiktoken
+einops
+pandas
+psutil
+tqdm
+rouge-score
+matplotlib
+numpy
+nvidia-ml-py

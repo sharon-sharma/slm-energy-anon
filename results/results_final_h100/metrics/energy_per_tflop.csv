@@ -1,0 +1,13 @@
+Model,Name,Params_B,Params_Source,J_per_TFLOP,J_per_TFLOP_HumanEval,J_per_TFLOP_QuestionAnswer,J_per_TFLOP_Summarization
+qwen3-4b,Qwen3-4B,4.0,run_metadata,35.8,37.6,65.7,32.7
+qwen2.5-3b,Qwen2.5-3B,3.1,run_metadata,38.4,43.3,70.4,33.8
+qwen3-1.7b,Qwen3-1.7B,1.7,run_metadata,45.4,50.0,87.5,39.2
+gemma3-4b,Gemma-3-4B,3.9,run_metadata,45.4,50.3,54.3,42.3
+gemma-2b,Gemma-2B,2.5,run_metadata,46.1,53.5,60.5,41.0
+phi3-mini,Phi-3-mini,3.8,run_metadata,50.1,65.9,83.9,32.3
+llama3.2-3b,Llama-3.2-3B,3.2,run_metadata,52.7,43.1,59.3,55.6
+llama3.2-1b,Llama-3.2-1B,1.2,run_metadata,62.7,59.9,62.6,63.8
+tinyllama,TinyLlama-1.1B,1.1,run_metadata,64.0,82.2,76.9,45.5
+olmo-1b,OLMo-1B,1.2,run_metadata,72.5,93.4,67.7,57.9
+gemma3-1b,Gemma-3-1B,1.0,run_metadata,74.0,103.6,59.9,50.0
+mobilellm,MobileLLM-1B,1.0,run_metadata,84.0,110.3,100.7,66.4

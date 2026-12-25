@@ -1,0 +1,27 @@
+{
+  "dataset": "NaturalQuestions-Open (NQ-Open)",
+  "hf_repo": "google-research-datasets/nq_open",
+  "config": "nq_open",
+  "split": "validation",
+  "hf_revision": "5dd9790a83002ad084ddeb7c420dc716852c6f28",
+  "files": [
+    "nq_open/validation-00000-of-00001.parquet"
+  ],
+  "download_method": "huggingface_hub parquet",
+  "rows_in_split": 3610,
+  "rows_written": 3610,
+  "sample": "all",
+  "seed": null,
+  "columns": {
+    "Question": "question",
+    "Answer": "answer[0]",
+    "Answers": "answer (all, JSON)"
+  },
+  "csv_sha256": "ef76a771995561a00ad59b739cc49769a6286064cdeb231e33b20dc0bb4b67bc",
+  "created_utc": "2026-10-22T14:40:02.207288+00:00",
+  "citation": [
+    "Kwiatkowski et al. (2019). Natural Questions: A Benchmark for Question Answering Research. TACL 7.",
+    "Lee, Chang & Toutanova (2019). Latent Retrieval for Weakly Supervised Open Domain Question Answering. ACL."
+  ],
+  "license": "CC BY-SA 3.0 (Natural Questions)"
+}

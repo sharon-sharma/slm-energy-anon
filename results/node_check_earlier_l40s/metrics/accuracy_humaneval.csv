@@ -1,0 +1,7 @@
+Model,pass@1,pass@1_raw,syntax_rate,function_defined_rate,timeout_rate,hit_max_new_tokens_rate,runs
+gemma-2b,0.2134,0.2134,0.9634,,0.0061,0.1585,3
+mobilellm,0.0305,0.0305,0.7988,,0.0,0.2744,3
+olmo-1b,0.0549,0.0549,0.7561,,0.0,0.4512,3
+phi3-mini,0.7378,0.7378,0.9939,0.9939,0.0,0.0122,3
+qwen2.5-3b,0.4207,0.4207,0.9756,,0.0,0.0366,3
+tinyllama,0.1037,0.1037,0.9573,0.9512,0.0,0.189,3
