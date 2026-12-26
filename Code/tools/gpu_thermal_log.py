@@ -1,10 +1,4 @@
-"""Sidecar logger: records GPU temperature, clocks, power and throttle reasons once per
-second while a benchmark job runs, so we can show whether the GPU ever slowed down
-because of heat or a power cap.  It only reads NVML counters (negligible load) and does
-not touch the benchmark code.
-
-    python Code/tools/gpu_thermal_log.py --out thermal_<model>_<job>.csv &
-"""
+"""Log GPU temperature, clocks, power and throttling once per second."""
 import argparse
 import csv
 import signal

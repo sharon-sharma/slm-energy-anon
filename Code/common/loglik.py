@@ -1,14 +1,4 @@
-"""
-Log-likelihood multiple-choice scoring (lm-evaluation-harness style).
-
-For every choice we compute  LL_i = sum_t log p(cont_i[t] | context, cont_i[:t])
-and predict argmax_i LL_i ("acc") and argmax_i LL_i / bytes(cont_i)
-("acc_norm").  One question is processed at a time; the choices of that
-question are scored in one forward pass (a padded batch of size
-num_choices), or -- when every continuation is a single token that extends
-the same context, as for the MMLU letters -- in one forward pass of the
-context alone.
-"""
+"""Log-likelihood multiple-choice scoring (lm-evaluation-harness style)."""
 
 from typing import Dict, List
 
@@ -17,8 +7,7 @@ import torch.nn.functional as F
 
 
 def _split_trailing_space(context: str, continuation: str):
-    """lm-eval convention: move trailing whitespace of the context onto the
-    continuation so that e.g. 'Answer: ' + 'A' tokenises like 'Answer:' + ' A'."""
+    """Move trailing context whitespace onto the continuation (lm-eval)."""
     n = len(context) - len(context.rstrip())
     if n:
         continuation = context[-n:] + continuation
@@ -73,7 +62,7 @@ def score_choices(model, tokenizer, context: str, continuations: List[str],
         lls, greedy = [], []
         for i, (s, (ctx, cont, whole)) in enumerate(zip(seqs, pairs)):
             n = cont_lens[i]
-            # logits at positions len(s)-n .. len(s)-1 predict the n continuation tokens
+            # logits at positions len(s)-n ..
             lg = logits[i, len(s) - n: len(s)].float()
             lp = F.log_softmax(lg, dim=-1)
             tgt = torch.tensor(cont, device=device)

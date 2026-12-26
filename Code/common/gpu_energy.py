@@ -1,39 +1,4 @@
-"""
-GPU energy measurement for the SLM benchmark.
-
-Design (see paper, Section "Energy measurement"):
-
-* The NVML cumulative energy counter (nvmlDeviceGetTotalEnergyConsumption, mJ)
-  is the primary source.  On the L40S it only *refreshes* about every
-  ~100 ms, so a single short generation (MMLU/PIQA, ~5-50 ms) either sees
-  no counter update (0 J) or one whole update (~2x the true value).  That is
-  why the per-sample numbers of the first run were bimodal and 46-48 % zero.
-
-* We therefore never read the counter around a single sample.  Samples are
-  still executed one at a time (batch size 1), but energy is read over an
-  *energy window* that spans many consecutive samples of the same
-  (model, dataset, run, scoring method).  A window is closed once it has
-  lasted at least ``min_window_s`` seconds (default 5 s, i.e. >= 50 counter
-  refreshes) or when the dataset ends.
-
-* Window boundaries are *aligned to counter refreshes*: before opening and
-  before closing a window we spin until the counter value changes and take
-  the timestamp of that change.  The counter delta then corresponds to a
-  known time interval [t_open, t_close] instead of an interval that is
-  uncertain by up to one refresh period at each end.
-
-* Idle correction is applied to the window total, never per sample, and is
-  never clipped:  E_net = (C_close - C_open) - P_idle * (t_close - t_open).
-
-* The window's net energy is then attributed back to the individual samples
-  (so per-sample distributions still exist) in proportion to each sample's
-  *excess* energy estimated from high-rate power polling over the sample's
-  own [start, end] interval (``power`` attribution).  If instantaneous power
-  is not available the attribution falls back to each sample's share of the
-  active (generation) time (``time`` attribution).  The window total is
-  exact by construction (sum of attributed energies == window net energy);
-  only the split between samples inside one window is approximated.
-"""
+"""GPU energy measurement for the SLM benchmark."""
 
 import threading
 import time
@@ -132,13 +97,7 @@ class GPUMonitor:
 
     # counter tick alignment
     def wait_for_counter_tick(self, timeout_s: float = 1.0) -> Tuple[int, float]:
-        """Spin until the energy counter changes value; return (value_mJ, time).
-
-        The returned timestamp is the first moment we observed the new value,
-        which is within one spin iteration (~tens of microseconds) of the
-        refresh.  If the counter does not change within ``timeout_s`` the
-        current value and time are returned (the GPU may be fully idle and
-        the counter not advancing)."""
+        """Spin until the energy counter changes value; return (value_mJ, time)."""
         start_val = self.read_counter_mj()
         t_start = time.perf_counter()
         while True:
@@ -186,7 +145,7 @@ class GPUMonitor:
             self._stop_evt.wait(self.poll_interval_s)
 
     def start_polling(self):
-        # poll_interval_s <= 0 disables polling; attribution then uses time shares.
+        # poll_interval_s <= 0 disables polling.
         if not self.available or self._thread is not None or self.poll_interval_s <= 0:
             return
         with self._lock:
@@ -223,11 +182,7 @@ class GPUMonitor:
 
     # idle baseline
     def measure_idle_power(self, duration_s: float = 10.0, settle_s: float = 5.0) -> Dict:
-        """Idle power with the model resident in memory and no kernels running.
-
-        Waits ``settle_s`` so the GPU can leave the boosted clock state left
-        over from the previous workload, then measures the counter over a
-        tick-aligned interval of at least ``duration_s``."""
+        """Idle power with the model resident in memory and no kernels running."""
         out = {"idle_power_w": 0.0, "idle_method": "none", "idle_duration_s": 0.0}
         if not self.available:
             return out
@@ -267,9 +222,7 @@ class GPUMonitor:
 # Pure helpers (no NVML)
 def integrate_trace(ts: List[float], ps: List[float], t0: float, t1: float,
                     subtract_w: float = 0.0, positive_only: bool = True) -> float:
-    """Trapezoidal integral of (P - subtract_w) over [t0, t1] from a sampled
-    trace.  The trace is held constant outside its first/last sample.
-    Returns joules."""
+    """Trapezoidal integral of (P - subtract_w) over [t0, t1] from a sampled trace."""
     if t1 <= t0:
         return 0.0
     if not ts:
@@ -305,10 +258,7 @@ def integrate_trace(ts: List[float], ps: List[float], t0: float, t1: float,
 def estimate_sensor_lag(trace_t: List[float], trace_p: List[float],
                         sample_intervals: List[Tuple[float, float]],
                         max_lag_s: float = 0.06, step_s: float = 0.002) -> float:
-    """Delay of the power sensor relative to the true activity, estimated as
-    the shift that maximises the correlation between the polled power and the
-    0/1 'a sample is running' indicator.  NVML power readings are filtered
-    inside the driver, so they can trail the workload by tens of ms."""
+    """Estimate the power sensor's delay relative to activity."""
     if len(trace_t) < 10 or not sample_intervals:
         return 0.0
     starts = [a for a, _ in sample_intervals]
@@ -347,21 +297,14 @@ def estimate_sensor_lag(trace_t: List[float], trace_p: List[float],
 def attribute_window_energy(window_net_j: float, sample_intervals: List[Tuple[float, float]],
                             trace_t: List[float], trace_p: List[float], idle_w: float,
                             method: str = "power", lag_s: Optional[float] = None) -> Tuple[List[float], str]:
-    """Split a window's net (idle-corrected) energy over its samples.
-
-    method="power": weights = integral of (P - P_idle)+ over each sample's
-                    own [start, end] interval, from the polled power trace.
-    method="time":  weights = sample active durations.
-    Falls back to "time" if the power weights are unusable (no trace or all
-    zero).  The returned values always sum to ``window_net_j``."""
+    """Split a window's net (idle-corrected) energy over its samples."""
     n = len(sample_intervals)
     if n == 0:
         return [], method
     durations = [max(b - a, 0.0) for a, b in sample_intervals]
     weights = None
     used = method
-    # Power weighting only helps if the trace resolves individual samples:
-    # require the median sample to span at least two polling intervals.
+    # Use power weights only if samples span >= 2 polls.
     if method == "power" and len(trace_t) >= 2:
         gaps = sorted(b - a for a, b in zip(trace_t, trace_t[1:]))
         med_gap = gaps[len(gaps) // 2]
@@ -384,19 +327,7 @@ def attribute_window_energy(window_net_j: float, sample_intervals: List[Tuple[fl
 
 # Energy windows
 class EnergyWindowMeter:
-    """Groups consecutive single-sample generations into energy windows.
-
-    Usage per (model, dataset, run, scoring method):
-
-        meter = EnergyWindowMeter(monitor, idle_w, min_window_s=5)
-        for sample in samples:
-            meter.ensure_open()
-            t0 = perf_counter(); run(sample); sync(); t1 = perf_counter()
-            meter.add_sample(row_dict, t0, t1)
-            if meter.should_close():
-                rows_done = meter.close()   # rows now carry energy columns
-        rows_done = meter.close()
-    """
+    """Groups consecutive single-sample generations into energy windows."""
 
     def __init__(self, monitor: Optional[GPUMonitor], idle_power_w: float,
                  min_window_s: float = 5.0, attribution: str = "power",
@@ -478,7 +409,7 @@ class EnergyWindowMeter:
         per_sample_time, _ = attribute_window_energy(
             net_j, self._intervals, [], [], self.idle_w, "time"
         )
-        # gross energy attributed: each sample's net share + idle draw over its own active time
+        # gross = net share + idle power x active time
         for row, (a, b), e_net, e_time in zip(rows, self._intervals, per_sample, per_sample_time):
             d = b - a
             idx = [i for i, t in enumerate(trace_t) if a <= t <= b]
@@ -501,7 +432,7 @@ class EnergyWindowMeter:
                     "GPU_Idle_Power_Watts": round(self.idle_w, 3),
                     "GPU_Energy_Joules_IdleCorrected": round(e_net, 6),
                     "GPU_Energy_Joules_IdleCorrected_TimeAttr": round(e_time, 6),
-                    # gross per-sample = net share + idle power over the sample's active time
+                    # gross = net share + idle power x active time
                     "GPU_Energy_Joules": round(e_net + self.idle_w * d, 6),
                     "GPU_Energy_per_Token": round(e_net / tok, 8) if tok else 0.0,
                     "GPU_Energy_per_Output_Token": round(e_net / out_tok, 8) if out_tok else 0.0,

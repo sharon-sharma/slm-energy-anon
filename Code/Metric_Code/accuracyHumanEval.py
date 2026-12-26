@@ -1,21 +1,4 @@
-"""
-HumanEval functional correctness (pass@1).
-
-Follows the official human-eval harness (Chen et al., 2021):
-
-    program = prompt + completion + "\\n" + test + "\\n" + f"check({entry_point})"
-
-executed in a separate Python process with a timeout; a sample passes iff the
-process exits with status 0.  Two completions are scored:
-
-  * raw        -- the generated text as is
-  * sanitized  -- markdown fences removed, prompt echo removed, and the text cut
-                  at the first top-level test/driver line (if __name__, print(,
-                  assert, ...).  Reported as the headline pass@1.
-
-WARNING: this executes model-generated code.  Run it on a disposable compute
-node / container, never on a personal machine.
-"""
+"""HumanEval functional correctness (pass@1)."""
 
 import argparse
 import ast
@@ -46,8 +29,7 @@ STOP_PATTERNS = [
 
 
 def strip_prompt_echo(completion: str) -> str:
-    """Some decoders return the instruction preamble; keep what follows the
-    '# Your solution:' cue if it is present."""
+    """Keep only the text after the '# Your solution:' cue."""
     marker = "# Your solution:"
     if marker in completion:
         completion = completion.split(marker, 1)[1]
@@ -67,8 +49,7 @@ def sanitize(completion: str) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
-# Codex stop sequences; generation for completion-style prompts stops at these,
-# but generate() keeps the stop text itself at the end of the output.
+# Codex stop sequences
 CODE_STOP_STRINGS = ["\nclass", "\ndef", "\n#", "\nif", "\nprint"]
 
 
@@ -82,15 +63,11 @@ def cut_at_stops(completion: str) -> str:
 
 
 def restore_body_indent(completion: str) -> str:
-    """Completion-style outputs are the function body.  Results produced before the
-    fix in gpu_energy_benchmark.run_generation had their first line's indentation
-    stripped; re-indent that line to the 4-space level of every HumanEval body.
-    A no-op for correctly saved outputs."""
+    """Completion-style outputs are the function body."""
     lines = completion.split("\n")
     if lines and lines[0].strip():
         indent = len(lines[0]) - len(lines[0].lstrip(" "))
-        # Fewer than 4 spaces: either stripped (0) or the first space lost by a
-        # SentencePiece tokenizer (3, MobileLLM).  HumanEval bodies sit at 4 spaces.
+        # Restore a 4-space indent lost during decoding.
         if indent < 4 and not lines[0].startswith("\t"):
             lines[0] = "    " + lines[0].lstrip(" ")
     return "\n".join(lines)
@@ -112,7 +89,7 @@ def run_program(program: str, timeout_s: float) -> str:
         with open(path, "w") as f:
             f.write(program)
 
-        def limits():  # POSIX only: cap memory at 2 GB and forbid core dumps
+        def limits():
             try:
                 import resource
 
@@ -151,12 +128,11 @@ def defines_entry_point(completion: str, entry_point: str) -> bool:
 
 
 def attach_problems(he: pd.DataFrame, problems: pd.DataFrame) -> pd.DataFrame:
-    """Join each result row to its HumanEval problem by Item_ID (= task_id), or by
-    the start of the prompt for results without Item_ID."""
+    """Join each result row to its HumanEval problem."""
     he = he.copy()
     if "Item_ID" in he.columns and he["Item_ID"].astype(str).str.startswith("HumanEval/").all():
         return he.merge(problems, left_on="Item_ID", right_on="task_id", how="left")
-    # Line endings differ (the results CSVs store \r\n), so normalise first.
+    # Normalise line endings.
     norm = lambda s: s.astype(str).str.replace("\r\n", "\n", regex=False).str[:150]
     problems = problems.assign(_key=norm(problems["prompt"]))
     assert problems["_key"].is_unique
@@ -184,13 +160,11 @@ def main():
         print(f"WARNING: {missing} result rows could not be matched to a HumanEval problem; they count as failures.")
 
     gen = he["Generated_Output"].fillna("").astype(str).str.replace("\r\n", "\n", regex=False)
-    # Completion-style prompts (base models): the output is the function body; cut it at
-    # the first Codex stop sequence exactly as the official harness does.
+    # Base models: cut the body at the first Codex stop sequence.
     if "Prompt_Template" in he.columns:
         is_completion = he["Prompt_Template"].astype(str).eq("code_completion")
         gen = gen.where(~is_completion, gen.map(lambda c: restore_body_indent(cut_at_stops(c))))
-    # "raw" = only the unavoidable extraction (prompt echo removed, code taken out of a
-    # ```python block); "sanitized" additionally cuts trailing test/driver code.
+    # "sanitized" also cuts trailing test/driver code.
     he["completion_raw"] = gen.map(lambda c: extract_fence(strip_prompt_echo(c)))
     he["completion_sanitized"] = gen.map(sanitize)
 
@@ -212,8 +186,7 @@ def main():
                        for p, c in zip(he["prompt"], he["completion_sanitized"])]
     he["defines_entry_point"] = [defines_entry_point(c, e) if isinstance(e, str) else False
                                  for c, e in zip(he["completion_sanitized"], he["entry_point"])]
-    # With completion-style prompts the model only writes the body (the signature is in
-    # the prompt), so "did the model define the function itself" does not apply.
+    # Not applicable to completion prompts.
     if "Prompt_Template" in he.columns:
         he["defines_entry_point"] = he["defines_entry_point"].astype(object).where(
             ~he["Prompt_Template"].astype(str).eq("code_completion"), None)
@@ -237,8 +210,7 @@ def main():
             row["hit_max_new_tokens_rate"] = round(g["Hit_Max_New_Tokens"].astype(bool).mean(), 4)
         rows.append(row)
     summary = pd.DataFrame(rows)
-    # Average over runs (pass@1 with greedy decoding is deterministic; with
-    # sampling, the mean over runs is the unbiased pass@1 estimate).
+    # Average over runs.
     if "Run_Number" in summary.columns and summary["Run_Number"].nunique() > 1:
         num = [c for c in summary.columns if c not in ("Model", "Run_Number", "n")]
         agg = summary.groupby("Model")[num].mean().round(4).reset_index()

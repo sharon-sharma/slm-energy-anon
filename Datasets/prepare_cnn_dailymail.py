@@ -1,28 +1,4 @@
-"""
-Build Datasets/Summarization.csv from the official CNN/DailyMail test split.
-
-Source : Hugging Face dataset `abisee/cnn_dailymail`, config **3.0.0**
-         (non-anonymised summarization version), split **test** (11,490 articles).
-Cite   : Hermann et al. (2015), "Teaching Machines to Read and Comprehend", NeurIPS;
-         See et al. (2017), "Get To The Point: Summarization with Pointer-Generator
-         Networks", ACL.  Licence: Apache-2.0.
-
-Run once on the cluster (it needs access to huggingface.co, like the model downloads):
-
-    python Datasets/prepare_cnn_dailymail.py                 # all 11,490 test articles
-    python Datasets/prepare_cnn_dailymail.py --sample 3000   # fixed random subset (seed 42)
-
-Verification: every article in the HF test split has `id` = SHA-1 of the URL it was
-taken from.  Datasets/cnn_dailymail_test_ids.txt holds the SHA-1 of the 11,490 URLs
-in the official test list (url_lists/all_test.txt of github.com/abisee/cnn-dailymail,
-commit b15ad0a).  The script refuses to write the CSV unless the downloaded ids are
-exactly that set, so the file is guaranteed to be the official test split.
-
-Output:
-    Datasets/Summarization.csv              columns: id, text (= article), summary (= highlights)
-    Datasets/Summarization.provenance.json  repo, config, split, HF revision (commit sha),
-                                            row count, sampling, SHA-256 of the CSV
-"""
+"""Build Datasets/Summarization.csv from the official CNN/DailyMail test split."""
 
 import argparse
 import hashlib
@@ -40,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 
 
 def load_from_hub(revision=None):
-    """Download the parquet shard(s) of 3.0.0/test with huggingface_hub (no `datasets` needed)."""
+    """Download the test split with huggingface_hub."""
     from huggingface_hub import HfApi, hf_hub_download
 
     api = HfApi()

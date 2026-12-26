@@ -14,13 +14,7 @@ def load_all_benchmark_results(
     results_dir: Optional[str] = None,
     scoring: Optional[str] = None,
 ) -> pd.DataFrame:
-    """Load and concatenate every combined-results CSV.
-
-    * Results without a Scoring_Method column are labelled "generative".
-    * If the same row (Model, Dataset, Scoring_Method, Run_Number, Sample_ID)
-      appears more than once, only the most recently written copy is kept.
-    * ``scoring`` filters to one scoring method ("generative" / "loglik").
-    """
+    """Load and concatenate every combined-results CSV."""
     base = results_dir or str(slm_paths.home_dir() / "combined_results")
     files = sorted(glob.glob(os.path.join(base, pattern)))
     if not files:
@@ -28,7 +22,7 @@ def load_all_benchmark_results(
             f"No files matching {pattern} found under {base}. "
             "Did the benchmark jobs finish and copy their combined CSVs to the home dir?"
         )
-    # Only empty cells are missing, so outputs such as "None" or "N/A" stay text.
+    # Keep "None" / "N/A" as text.
     frames = [pd.read_csv(f, low_memory=False, keep_default_na=False, na_values=[""]) for f in files]
     df = pd.concat(frames, ignore_index=True)
     if "Scoring_Method" not in df.columns:

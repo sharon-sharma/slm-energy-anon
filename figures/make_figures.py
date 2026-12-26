@@ -1,19 +1,4 @@
-"""
-Paper figures for the Results / Capability sections.
-
-Reads the metric files written by scripts/run_scoring.sh and saves each figure as PDF (for LaTeX)
-and PNG (for quick viewing):
-
-    fig_energy_heatmap   net GPU energy per item, model x task
-    fig_output_tokens    mean generated tokens per item, model x task
-    fig_power            net GPU power above idle per model
-    fig_latency          latency per item for each model and task (lines ranked within each task)
-    fig_pareto           capability (%) vs energy for every model x task in one plot
-
-Usage (needs pandas + matplotlib), from anywhere inside the repo:
-    python make_figures.py                       # reads results_final/metrics, writes figures/
-    python make_figures.py <metrics_dir> <output_dir>
-"""
+"""Paper figures for the Results / Capability sections."""
 import sys
 from pathlib import Path
 
@@ -26,7 +11,7 @@ from matplotlib.colors import LogNorm
 
 
 def find_metrics_dir() -> Path:
-    """Look for the newest results in the current folder, the script's folder, and their parents."""
+    """Find the metrics folder."""
     starts = [Path.cwd(), Path(__file__).resolve().parent]
     for sub in ["results/results_final_l40s", "results_final"]:
         for start in starts:
@@ -56,7 +41,7 @@ plt.rcParams.update({
     "axes.spines.right": False, "pdf.fonttype": 42, "savefig.bbox": "tight", "savefig.dpi": 300,
 })
 
-# ordered by parameter count of the text model (run_metadata num_parameters_text)
+# ordered by parameter count
 ALL_ORDER = ["gemma3-1b", "mobilellm", "tinyllama", "olmo-1b", "llama3.2-1b", "qwen3-1.7b", "gemma-2b",
              "qwen2.5-3b", "llama3.2-3b", "phi3-mini", "gemma3-4b", "qwen3-4b"]
 NAME = {"mobilellm": "MobileLLM-1B", "tinyllama": "TinyLlama-1.1B", "olmo-1b": "OLMo-1B",
@@ -144,8 +129,7 @@ def geomean(x):
     return float(np.exp(np.log(x).mean()))
 
 
-# latency per task: one line per model (log scale)
-# colour by model family (Qwen greens, Llama reds, Gemma purples), one marker per model
+# latency per task, one line per model
 MCOL = {"mobilellm": "#eda100", "tinyllama": "#2a78d6", "olmo-1b": "#e87ba4", "phi3-mini": "#eb6834",
         "qwen3-1.7b": "#6cc04a", "qwen2.5-3b": "#008300", "qwen3-4b": "#00451a",
         "llama3.2-1b": "#e34948", "llama3.2-3b": "#8f1d1d",
@@ -174,10 +158,7 @@ ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.45, -0.3), ncol
           handlelength=1.6, columnspacing=0.9, handletextpad=0.35)
 fig.savefig(OUT / "fig_latency.pdf"); fig.savefig(OUT / "fig_latency.png"); plt.close(fig)
 
-# capability vs energy: every model x task in one plot
-# Capability in percent: log-likelihood accuracy for MMLU / PIQA / Social IQA, pass@1 for HumanEval,
-# ROUGE-L x 100 for summarization, exact match x 100 for NQ-Open. Energy is the mean net GPU energy per
-# item of the same procedure (log scale). Open markers are at or below the task's capability floor.
+# capability vs energy, every model x task
 c = pd.read_csv(MET / "cpe_results_loglik.csv")
 c["cap_pct"] = c.Capability * 100
 TCOL = {"MMLU": "#2a78d6", "PIQA": "#eb6834", "SocialIQA": "#6250d6", "QA": "#eda100",
@@ -199,14 +180,11 @@ ax.set_ylabel("Capability (%)")
 ax.grid(True, color=GRID, linewidth=0.6); ax.set_axisbelow(True)
 leg = ax.legend(loc="upper center", bbox_to_anchor=(0.45, -0.17), fontsize=6.8, frameon=False, ncol=3, handletextpad=0.1, columnspacing=0.8)
 
-# With 12 models (72 points) only the models on each task's efficiency frontier are labelled: no other
-# model of that task is both cheaper and at least as capable.  Label offsets are set per point in
-# FRONT_POS (checked visually); a point without an entry gets a label to its right.
+# Label only models on each task's efficiency frontier.
 TINY = NAME
 R_, L_, U_, D_ = (4, 0, "left", "center"), (-4, 0, "right", "center"), (0, 4, "center", "bottom"), (0, -4, "center", "top")
 UL_, UR_, DL_, DR_ = (-3, 3, "right", "bottom"), (3, 3, "left", "bottom"), (-3, -3, "right", "top"), (3, -3, "left", "top")
-# Frontier models whose label is drawn; in the crowded multiple-choice region only the cheapest and the
-# most capable frontier model are named.  Positions were checked visually for the 12-model results.
+# Frontier labels drawn
 LABELLED = {
     "MMLU": ["llama3.2-1b", "qwen3-1.7b", "qwen3-4b"],
     "PIQA": ["tinyllama", "phi3-mini"],
@@ -252,8 +230,6 @@ for t in TASKS:
                     arrowprops=dict(arrowstyle="-", color=INK2, linewidth=0.5, shrinkA=0, shrinkB=3.5) if lead else None)
 fig.savefig(OUT / "fig_pareto.pdf"); fig.savefig(OUT / "fig_pareto.png"); plt.close(fig)
 # cross-GPU comparison
-# Energy per item on a second GPU against the main one (generative scoring, every model x task).
-# The second results folder is the third argument, or results_final_h100 next to the main folder.
 KEEP = {"fig_energy_heatmap", "fig_output_tokens", "fig_power", "fig_latency", "fig_pareto"}
 MET2 = Path(sys.argv[3]) if len(sys.argv) > 3 else MET.parent.parent / "results_final_h100" / "metrics"
 if (MET2 / "energy_summary_by_model_dataset.csv").exists() and MET2.resolve() != MET.resolve():

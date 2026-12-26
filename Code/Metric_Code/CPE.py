@@ -1,18 +1,4 @@
-"""
-Capability-per-Energy (CPE) = capability / mean net GPU energy per sample.
-
-Two files are written; each multiple-choice capability is paired with the energy
-of the inference procedure that produced it:
-
-  cpe_results.csv          generative protocol  (MC tasks answered by constrained generation)
-  cpe_results_loglik.csv   log-likelihood protocol (MC tasks scored by option log-likelihood;
-                           non-MC tasks are identical to the generative file)
-
-Each also gets an *_above_floor.csv version that drops model x task rows at
-or below the task's chance / minimum capability floor.
-
-Energy: GPU_Net_Energy_per_Sample_J from average_metric_calc.py.
-"""
+"""Capability-per-Energy (CPE) = capability / mean net GPU energy per sample."""
 
 import argparse
 import sys
@@ -23,14 +9,14 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common import paths as slm_paths
 
-# (task label, metric file, capability column, dataset types it applies to, scoring method, floor)
+# (task, metric file, column, dataset types, scoring, floor)
 GENERATIVE_SOURCES = [
     ("HumanEval", "accuracy_humaneval.csv", "pass@1", ["code_generation"], "generative", 0.05),
     ("PIQA", "accuracy_piqa.csv", "piqa_accuracy", ["piqa"], "generative", 1 / 2),
     ("SocialIQA", "accuracy_socialiqa.csv", "socialiqa_accuracy", ["social_iqa", "social_reasoning"], "generative", 1 / 3),
     ("MMLU", "accuracy_mmlu.csv", "mmlu_accuracy", ["mmlu"], "generative", 1 / 4),
     ("Summarization", "accuracy_summarization.csv", "rougeL", ["text_summarization"], "generative", 0.05),
-    # NQ-Open exact match: guessing scores ~0, so the floor is 0 (any correct answer counts)
+    # NQ-Open: guessing scores ~0, so the floor is 0
     ("QA", "accuracy_qa.csv", "qa_em", ["question_answer"], "generative", 0.0),
 ]
 LOGLIK_REPLACEMENTS = {
@@ -67,7 +53,7 @@ def compute(sources, energy_df, energy_col, metrics_dir):
                 "Energy_Joules": e,
                 "Energy_Metric": energy_col,
                 "CPE": r[cap_col] / e if e and e > 0 else float("nan"),
-                # capability above chance per joule: comparable across tasks with different floors
+                # capability above the floor per joule
                 "CPE_Above_Floor": max(r[cap_col] - floor, 0.0) / e if e and e > 0 else float("nan"),
             })
     return pd.DataFrame(rows)

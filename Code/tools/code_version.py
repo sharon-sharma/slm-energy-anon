@@ -1,10 +1,4 @@
-"""Print the code fingerprint that gpu_energy_benchmark.py would use right now, and the
-one(s) saved with existing results.  Needs no GPU, torch or transformers.
-
-If the two differ, a resumed run will treat the old passes as stale and redo them.
-
-    python Code/tools/code_version.py
-"""
+"""Print the current code fingerprint and those of saved results."""
 import glob
 import hashlib
 import json

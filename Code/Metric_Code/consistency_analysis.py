@@ -11,8 +11,7 @@ from common.load_results import load_all_benchmark_results
 
 import numpy as np
 
-# Per-sample energy for the variance decomposition: the attributed per-sample net
-# energy (or, for results without energy windows, see average_metric_calc.py).
+# Per-sample net energy for the variance decomposition.
 ENERGY_COLUMN_FALLBACKS = [
     "GPU_Energy_Joules_IdleCorrected_Unclipped",
     "GPU_Energy_Joules_IdleCorrected",
@@ -81,7 +80,7 @@ def variance_decomposition(results_dir, out_dir: Path, scoring: str = "generativ
     is_mc = df["Dataset_Type"].isin(mc_types)
     if scoring == "generative":
         df = df[df["Scoring_Method"] == "generative"]
-    else:  # loglik protocol: MC tasks from the loglik passes, all other tasks from generation
+    else:
         df = df[(is_mc & (df["Scoring_Method"] == "loglik")) | (~is_mc & (df["Scoring_Method"] == "generative"))]
     df = add_legacy_columns(df)
     if "GPU_Energy_Joules_IdleCorrected_Unclipped" in df.columns and df["Energy_Window_ID"].notna().any():
@@ -96,10 +95,7 @@ def variance_decomposition(results_dir, out_dir: Path, scoring: str = "generativ
         )
         return
 
-    # Energy spans ~3 orders of magnitude across tasks, so the decomposition is
-    # reported on the raw scale (dominated by the long-generation tasks) and on
-    # log10 scale (relative differences); the Model x Dataset cell factor gives
-    # the share explained by both together incl. their interaction.
+    # Decomposition on raw and log10 energy.
     pos = df[df[energy_col] > 0].copy()
     pos["log10_energy"] = np.log10(pos[energy_col])
     rows = []
@@ -154,8 +150,7 @@ def main():
     )
     cpe_file = "cpe_results.csv" if args.scoring == "generative" else "cpe_results_loglik.csv"
     rank_correlation(metrics_dir, metrics_dir, cpe_file)
-    # The per-sample decomposition covers all tasks; for the loglik protocol the
-    # MC rows come from the loglik passes and the rest from generative rows.
+    # loglik protocol: MC rows from loglik passes, others generative.
     variance_decomposition(args.results_dir, metrics_dir, scoring=args.scoring)
 
 

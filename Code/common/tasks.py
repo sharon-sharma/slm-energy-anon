@@ -1,8 +1,4 @@
-"""
-Task/dataset definitions: detection, generation prompts, log-likelihood
-requests and gold labels.  Kept free of torch so it can be unit-tested and
-reused by the scoring scripts.
-"""
+"""Task definitions, prompts and gold labels."""
 
 from typing import Dict, List, Optional, Tuple
 
@@ -104,8 +100,7 @@ def load_dataset_file(csv_path: str) -> pd.DataFrame:
     last_err = None
     for sep in [",", "\t"]:
         try:
-            # keep_default_na=False: only empty cells are missing, so answers such as
-            # "N/A" or "None" stay text.
+            # Keep "None" / "N/A" as text.
             df = pd.read_csv(csv_path, sep=sep, encoding_errors="replace", on_bad_lines="skip",
                              keep_default_na=False, na_values=[""])
             if len(df.columns) > 1:
@@ -134,7 +129,7 @@ def expected_output(row: pd.Series, dtype: str) -> str:
         return str(row["answer"]).strip().upper()
     if dtype in ("piqa", "social_iqa"):
         g = gold_index(row, dtype)
-        return str(g + 1)  # 1-based choice number, as the generative prompt asks for
+        return str(g + 1)
     cfg = DATASET_CONFIGS[dtype]
     return str(row.get(cfg["output_column"], ""))
 
@@ -158,9 +153,7 @@ _MC_HEADER = (
 
 
 def generation_prompt(row: pd.Series, dtype: str, max_input_chars: Optional[int] = None) -> str:
-    """Task prompt *before* any chat template is applied.  The MMLU, Social
-    IQA, code, QA and summarization prompts are unchanged from the first run
-    so that the generative scores stay comparable."""
+    """Task prompt *before* any chat template is applied."""
     if dtype == "mmlu":
         choices = "\n".join(f"{c}: {row[c]}" for c in MMLU_LETTERS)
         return (
@@ -203,8 +196,7 @@ def generation_prompt(row: pd.Series, dtype: str, max_input_chars: Optional[int]
             text = text[:limit] + "..."
         return f"Summarize the following text:\n{text}\n\nSummary:"
     if dtype == "question_answer":
-        # NQ-Open questions are lower-case and have no question mark ("who sang
-        # ... 2018"); add one, as lm-eval's nq_open prompt does.
+        # Add a question mark, as lm-eval does.
         q = str(row["Question"]).strip()
         if not q.endswith("?"):
             q += "?"
@@ -212,10 +204,9 @@ def generation_prompt(row: pd.Series, dtype: str, max_input_chars: Optional[int]
     raise ValueError(dtype)
 
 
-# Log-likelihood requests (the "loglik" scoring method)
-# Formats follow EleutherAI lm-evaluation-harness (zero-shot).
+# Log-likelihood requests (lm-evaluation-harness formats)
 def _fmt_subject(s) -> str:
-    """'high_school_biology' -> 'high school biology'; missing or empty -> 'general knowledge'."""
+    """Readable MMLU subject name."""
     if s is None or (isinstance(s, float) and s != s) or not str(s).strip():
         return "general knowledge"
     return " ".join(str(s).split("_"))
@@ -246,19 +237,18 @@ def supports_loglik(dtype: str) -> bool:
     return DATASET_CONFIGS.get(dtype, {}).get("multiple_choice", False)
 
 
-# Answer extraction for generative multiple choice (used by scoring scripts)
+# Answer extraction for generative multiple choice
 import re
 
 
 def extract_choice_number(text, num_choices: int) -> Optional[int]:
-    """1-based choice from a generation for numbered-choice tasks (PIQA,
-    Social IQA).  Returns None if no valid choice is found."""
+    """1-based choice from a generation for numbered-choice tasks (PIQA, Social IQA)."""
     t = re.sub(r"<[^>\n]+>", " ", str(text))
     hi = str(num_choices)
     m = re.search(rf"\b([1-{hi}])\b", t)
     if m:
         return int(m.group(1))
-    # Upper-case only: lower-case "a" would match the article in free text.
+    # Upper-case only ("a" is also an article).
     letters = "ABC"[:num_choices]
     m = re.search(rf"\b([{letters}])\b", t)
     if m:
@@ -267,9 +257,7 @@ def extract_choice_number(text, num_choices: int) -> Optional[int]:
 
 
 def extract_choice_strict(text, valid: List[str]) -> Optional[str]:
-    """Strict extraction: the first non-blank token of the generation must be
-    one of ``valid`` (e.g. A-D or 1-2), not followed by another letter/digit (so 'A', 'A.', 'A:', '2<|end|>' count; 'Answer', 'a person', '12' do not).
-    Anything else counts as an invalid (unparseable) answer."""
+    """The first token of the generation must be a valid choice."""
     t = re.sub(r"<[^>\n]+>", " ", str(text)).strip()
     t = re.sub(r"^(answer|the answer is)\s*[:\-]?\s*", "", t, flags=re.IGNORECASE)
     m = re.match(r"^\(?([A-Za-z0-9])\)?(?![A-Za-z0-9])", t)

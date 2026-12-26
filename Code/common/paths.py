@@ -9,14 +9,14 @@ def project_root() -> Path:
 
 
 def scratch_dir() -> Path:
-    """Disposable/large-output root. Create it if missing."""
+    """Disposable/large-output root."""
     d = Path(os.environ.get("SLM_SCRATCH_DIR", project_root() / ".scratch_local"))
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
 def home_dir() -> Path:
-    """Permanent/small-output root. Create it if missing."""
+    """Permanent/small-output root."""
     d = Path(os.environ.get("SLM_HOME_DIR", project_root() / "results_final"))
     d.mkdir(parents=True, exist_ok=True)
     return d

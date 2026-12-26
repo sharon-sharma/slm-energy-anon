@@ -1,19 +1,4 @@
-"""
-Log-likelihood ("loglik") accuracy for the multiple-choice tasks.
-
-For each item the benchmark stored the summed log-probability of every
-answer option (LL_Choices) and the option byte lengths (LL_Cont_Bytes).
-
-  acc       argmax_i LL_i                       (lm-eval "acc")
-  acc_norm  argmax_i LL_i / bytes_i             (lm-eval "acc_norm")
-
-For MMLU the options are the single letters " A".." D", so acc == acc_norm
-up to ties and acc is the headline number; for PIQA and Social IQA the
-options are full answer texts and acc_norm is the conventional headline.
-
-Writes metrics/accuracy_<task>_loglik.csv with the column
-<task>_accuracy (= the headline number), so CPE.py can use it directly.
-"""
+"""Log-likelihood ("loglik") accuracy for the multiple-choice tasks."""
 
 import argparse
 import json
@@ -68,7 +53,7 @@ def main():
                 "headline_metric": headline,
             }
             row[f"{label}_accuracy"] = row[headline]
-            # per-run spread if several runs exist (loglik is deterministic, so this is a sanity check)
+            # spread over runs (a sanity check)
             if "Run_Number" in g.columns and g["Run_Number"].nunique() > 1:
                 row[f"{headline}_std_over_runs"] = round(
                     g.groupby("Run_Number")["correct" if headline == "acc" else "correct_norm"].mean().std(), 5)

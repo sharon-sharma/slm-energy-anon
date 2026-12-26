@@ -6,7 +6,7 @@ W=3.3
 ST=[("Input","#8e44ad","#f6eefa","#e2cdf0"),("Model setup","#2e78c7","#ecf3fb","#cfe1f6"),
     ("Prompt construction","#2e8b57","#eaf6ef","#c9ead5"),("Run and measure","#5f8f14","#f2f8e6","#dcefb8"),
     ("Post-processing","#d35400","#fdf2e8","#f8d7b8")]
-# rows: list of items; item = str (single box) or list of str (parallel branches); weights = relative widths
+# rows of boxes; a list is a set of parallel branches
 ROWS=[
  ([ "Load\ndataset","Detect\ntask type","Map input\ncolumns","Apply task\nconfig","Select\nitems (all)"],[1,1,1,1,1]),
  ([ "Select GPU\n(L40S, H100)","Set dtype\n(bf16)","Load\ntokenizer","Load\nmodel","Apply prompt\ntemplate"],[1.15,0.9,0.95,0.85,1.1]),
@@ -55,7 +55,7 @@ for k,((name,ec,fc,cc),(items,wts),rh) in enumerate(zip(ST,ROWS,RH)):
             for a in A: line([a[0]+a[2],xm],[a[1]+a[3]/2]*2)
             ys=[a[1]+a[3]/2 for a in A]; line([xm,xm],[min(ys),max(ys)]); arr((xm,yc),(b[0],yc),ms=4.5)
     firsts.append(boxes[0][1][0]); lasts.append(boxes[-1][1][0]); y=y0-GAPY
-# connectors between rows: bottom of last box -> down into gap -> left -> down into first box of next row
+# connectors between rows
 for k in range(len(RH)-1):
     a=lasts[k]; b=firsts[k+1]; xa=a[0]+a[2]/2; xb=b[0]+b[2]/2
     ybot=a[1]-PADY; ytop=b[1]+b[3]+HDR+PADY; ym=(ybot+ytop)/2

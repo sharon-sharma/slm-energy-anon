@@ -1,25 +1,4 @@
-"""
-Build Datasets/MMLU.csv from the official MMLU test split.
-
-Source : Hugging Face dataset `cais/mmlu` (the copy maintained by the MMLU authors),
-         config **all**, split **test**: 14,042 four-choice questions from 57 subjects.
-Cite   : Hendrycks et al. (2021), "Measuring Massive Multitask Language Understanding", ICLR.
-         MMLU is released under the MIT licence.
-
-Run once (needs access to huggingface.co):
-
-    python Datasets/prepare_mmlu.py
-
-The script refuses to write the CSV unless the split has exactly 14,042 questions,
-57 subjects and four options per question.
-
-Output:
-    Datasets/MMLU.csv              columns: id, prompt, A, B, C, D, answer (letter), subject
-    Datasets/MMLU.provenance.json  repo, config, split, HF revision, files, SHA-256
-
-Questions are kept in the order of the official split and are not deduplicated,
-as in standard MMLU evaluation.
-"""
+"""Build Datasets/MMLU.csv from the official MMLU test split."""
 
 import argparse
 import hashlib

@@ -1,22 +1,4 @@
-"""
-Scorer for closed-book QA on NaturalQuestions-Open (Datasets/QuestionAnswer.csv,
-built by Datasets/prepare_nq_open.py).
-
-NQ-Open lists every accepted answer for a question (column `Answers`, a JSON
-list, e.g. ["Thomas Edison", "Edison"]).  A prediction is compared against all
-of them, as in the NQ-Open literature (Lee et al., 2019; lm-eval `nq_open`):
-
-  exact_match   normalised answer == any normalised reference   <- headline (qa_em)
-  f1            max token-level F1 over the references
-  contains      any normalised reference occurs inside the normalised full
-                generation (lenient; reported as a diagnostic only)
-
-Normalisation is the SQuAD one (lower-case, strip punctuation and articles,
-collapse whitespace).  The "answer" is the first line of the generation, cut at
-the first sentence end, which matches the benchmark's newline stopping rule.
-
-Files without an `Answers` column (one answer per row) are grouped by question.
-"""
+"""Exact match and F1 for NQ-Open."""
 
 import argparse
 import json

@@ -1,15 +1,4 @@
-"""Node-to-node energy check between two L40S experiments of the same models.
-
-For every model / task / scoring pair present in both experiments, the pair is kept only if
-the model produced identical outputs on every item in both (generated text for generative
-scoring, chosen option for log-likelihood scoring), so any energy difference comes from the
-hardware, not from different work. It then reports the difference in mean net energy per item
-(new relative to old), the per-model offset, and whether the cheapest model per task is the same.
-
-Usage: python node_check.py <results_new> <results_old>
-  each folder holds metrics/energy_summary_by_model_dataset.csv and
-  combined_results/benchmark_results_<model>.zip (per-item outputs).
-"""
+"""Node-to-node energy check between two L40S experiments of the same models."""
 import sys
 from pathlib import Path
 import pandas as pd

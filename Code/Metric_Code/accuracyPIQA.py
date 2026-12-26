@@ -1,12 +1,4 @@
-"""
-Generative accuracy for the numbered-choice commonsense tasks.
-
-* PIQA (real; 2 choices, Dataset_Type "piqa")
-* Social IQA (3 choices, Dataset_Type "social_iqa")
-
-The gold choice is read from Expected_Output / Gold_Index. Results in an older
-format (Expected_Output = answer text) are matched to SocialIQA.csv by context.
-"""
+"""Generative accuracy for the numbered-choice commonsense tasks."""
 
 import argparse
 import sys
@@ -75,7 +67,7 @@ def main():
     df = load_all_benchmark_results(results_dir=args.results_dir, scoring="generative")
     metrics_dir = Path(args.out).parent if args.out else slm_paths.metrics_dir()
 
-    # Older format: Dataset_Type "social_iqa" with the answer text in Expected_Output.
+    # Older format: answer text in Expected_Output.
     is_legacy = df["Dataset_Type"].isin(["social_iqa", "social_reasoning"]) & \
         ~df["Expected_Output"].astype(str).str.strip().isin(["1", "2", "3"])
     if is_legacy.any():

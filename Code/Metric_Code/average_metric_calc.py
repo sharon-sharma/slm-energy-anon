@@ -1,20 +1,4 @@
-"""
-Average latency / energy per model and per model x dataset x scoring method.
-
-Headline energy column: GPU_Net_Energy_per_Sample_J
-
-Sum of the idle-corrected net energy of every energy window / number of samples.
-This does not depend on how a window's energy is split between its samples.
-Results without energy windows use the unclipped per-sample value
-GPU_Energy_Joules - idle_W * latency_s.
-
-Spread:
-  *_Std            standard deviation over samples (per-sample values are
-                   attributed estimates)
-  *_RunStd         standard deviation of the per-run means (needs --num-runs > 1)
-  *_WindowStd      standard deviation over energy windows of the per-sample
-                   energy in that window (window net / samples in window)
-"""
+"""Average latency / energy per model and per model x dataset x scoring method."""
 
 import argparse
 import sys
@@ -62,7 +46,7 @@ def add_legacy_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def net_energy_per_sample(g: pd.DataFrame) -> pd.Series:
-    """Exact (window-based) or legacy (unclipped) mean net energy per sample, and its spreads."""
+    """Mean net energy per sample and its spreads."""
     out = {}
     if g["Energy_Window_ID"].notna().all():
         w = g.groupby("Energy_Window_ID").agg(net=("Window_Net_Energy_J", "first"), n=("Window_Net_Energy_J", "size"))
@@ -111,8 +95,7 @@ def main():
         df["Run_Number"] = 1
 
     by_md = summarise(df, GROUP)
-    # The per-model summary pools very different tasks; the paper reports per
-    # model x dataset numbers.
+    # Pooled over tasks (the paper reports per task).
     by_m = summarise(df, ["Model", "Scoring_Method"])
 
     pd.set_option("display.width", 250)

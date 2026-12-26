@@ -1,25 +1,4 @@
-"""
-Build Datasets/QuestionAnswer.csv from NaturalQuestions-Open (closed-book QA).
-
-Source : Hugging Face dataset `google-research-datasets/nq_open` (formerly `nq_open`),
-         revision 5dd9790 (pinned), config **nq_open**, split **validation** (3,610 questions).  This split is the
-         standard NQ-Open *test* set reported in the literature (Lee et al., 2019 used the
-         Natural Questions dev set as the open-domain test set).
-Cite   : Kwiatkowski et al. (2019), "Natural Questions: A Benchmark for Question Answering
-         Research", TACL;  Lee, Chang & Toutanova (2019), "Latent Retrieval for Weakly
-         Supervised Open Domain Question Answering", ACL.
-         Natural Questions is released under CC BY-SA 3.0.
-
-Run once on the cluster (needs access to huggingface.co, like the model downloads):
-
-    python Datasets/prepare_nq_open.py                 # all 3,610 questions
-    python Datasets/prepare_nq_open.py --sample 1000   # fixed random subset (seed 42)
-
-Output:
-    Datasets/QuestionAnswer.csv              columns: id, Question, Answer (first reference),
-                                             Answers (JSON list of ALL accepted answers)
-    Datasets/QuestionAnswer.provenance.json  repo, config, split, HF revision, sampling, SHA-256
-"""
+"""Build Datasets/QuestionAnswer.csv from NaturalQuestions-Open (closed-book QA)."""
 
 import argparse
 import hashlib
@@ -30,8 +9,7 @@ from pathlib import Path
 import pandas as pd
 
 REPOS = ["google-research-datasets/nq_open", "nq_open"]   # new id first, old id as fallback
-# Pinned HF commit (checked 2026-10-22: nq_open/validation-00000-of-00001.parquet, 3,610 rows).
-# Pinning means everyone gets byte-identical questions; pass --revision main to take the latest.
+# Pinned dataset commit (3,610 rows)
 DEFAULT_REVISION = "5dd9790a83002ad084ddeb7c420dc716852c6f28"
 CONFIG = "nq_open"
 SPLIT = "validation"
@@ -55,7 +33,7 @@ def load_from_hub(revision=None):
             return pd.concat(frames, ignore_index=True), repo, sha, files
         except ImportError:
             raise
-        except Exception as e:  # try the old repo id (its revision differs, so drop the pin)
+        except Exception as e:
             revision = None if revision == DEFAULT_REVISION else revision
             last_err = e
     raise RuntimeError(f"Could not download NQ-Open: {last_err}")
@@ -90,7 +68,7 @@ def main():
         df, repo, sha, files = load_with_datasets(args.revision)
         method = "datasets.load_dataset"
 
-    # sanity checks: this must be the 3,610-question NQ-Open evaluation split
+    # sanity checks
     if len(df) != N_SPLIT or not {"question", "answer"} <= set(df.columns):
         raise SystemExit(f"Unexpected split: {len(df)} rows, columns {list(df.columns)} (expected {N_SPLIT}, "
                          f"question/answer). Not writing the CSV.")

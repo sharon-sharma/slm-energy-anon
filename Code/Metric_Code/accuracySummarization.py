@@ -10,7 +10,7 @@ from common import paths as slm_paths
 from common.load_results import load_all_benchmark_results
 
 
-# ROUGE is computed on the raw generation against the CNN/DailyMail highlights.
+# ROUGE against the CNN/DailyMail highlights.
 
 
 def compute_rouge_for_model(df: pd.DataFrame) -> dict:

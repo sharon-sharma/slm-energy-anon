@@ -14,9 +14,7 @@ def load_csv(path: Path):
 
 
 def to_nested_dict(df: pd.DataFrame, key_cols, value_cols) -> dict:
-    """Turns a flat metrics DataFrame into {key: {col: value, ...}, ...},
-    keyed by one column (e.g. Model) or a '|'-joined tuple of columns
-    (e.g. Model|Dataset)."""
+    """Turn a metrics table into a nested dict keyed by one column."""
     out = {}
     for _, row in df.iterrows():
         key = (
@@ -56,7 +54,7 @@ def main():
         summary["by_model_dataset"] = to_nested_dict(by_model_dataset, keys, value_cols)
         summary["datasets"] = sorted(by_model_dataset["Dataset"].unique().tolist())
 
-    # capability, per task (each already safely scored by its own script)
+    # capability, per task
     task_files = {
         "mmlu_accuracy_by_model": ("accuracy_mmlu.csv", ["mmlu_accuracy", "mmlu_accuracy_strict", "valid_answer_rate"]),
         "mmlu_loglik_accuracy_by_model": ("accuracy_mmlu_loglik.csv", ["acc", "acc_norm"]),

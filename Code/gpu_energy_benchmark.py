@@ -1,13 +1,4 @@
-"""
-Benchmark small language models on six tasks and measure latency and GPU energy.
-
-Every item runs at batch size 1. Latency is the time of model.generate() (or the
-log-likelihood forward pass) with torch.cuda.synchronize(). Energy is read from the
-NVML energy counter over windows of consecutive items; idle power is subtracted and
-each window's net energy is attributed to its items (see common/gpu_energy.py).
-Multiple-choice tasks are scored both by generation and by log-likelihood
-(Scoring_Method column).
-"""
+"""Benchmark small language models on six tasks and measure latency and GPU energy."""
 
 import argparse
 import hashlib
@@ -41,17 +32,15 @@ warnings.filterwarnings("ignore")
 
 from transformers import AutoModelForCausalLM, AutoTokenizer, StoppingCriteria, StoppingCriteriaList
 
-# MobileLLM-1B's remote modelling code calls Cache methods that newer transformers
-# versions removed (get_max_length, seen_tokens, get_usable_length). Restoring them
-# lets it run with the KV cache like every other model.
+# Restore Cache methods that MobileLLM-1B's remote code still calls.
 try:
     from transformers.cache_utils import DynamicCache as _DynamicCache
 
     if not hasattr(_DynamicCache, "get_max_length"):
-        # A DynamicCache has no maximum length; the old method returned None.
+        # A DynamicCache has no maximum length.
         _DynamicCache.get_max_length = lambda self: None
     if not hasattr(_DynamicCache, "seen_tokens"):
-        # Settable so that older cache code that assigns self.seen_tokens still works.
+        # Settable for older cache code.
         _DynamicCache.seen_tokens = property(lambda self: self.get_seq_length(), lambda self, v: None)
     if not hasattr(_DynamicCache, "get_usable_length"):
         _DynamicCache.get_usable_length = lambda self, new_seq_length, layer_idx=0: self.get_seq_length(layer_idx)
@@ -66,11 +55,7 @@ CODE_VERSION_LABEL = "2026-11-official-mmlu-v6-leadin"
 
 
 def _code_fingerprint() -> str:
-    """SHA-256 (first 12 hex) of the code that produces answers and energy numbers:
-    this file plus every Code/common/*.py.  Any edit to them -- even a comment --
-    changes CODE_VERSION, so a resumed pass whose saved settings carry another
-    version is moved aside (*.stale_<time>) and re-run instead of being reused.
-    Line endings are normalised so a CRLF checkout gives the same fingerprint."""
+    """Short hash of this file and Code/common/*.py."""
     here = Path(__file__).resolve().parent
     files = [Path(__file__).resolve()] + sorted((here / "common").glob("*.py"))
     h = hashlib.sha256()
@@ -124,8 +109,7 @@ MODELS = {
     "phi3-mini": {
         "name": "microsoft/Phi-3-mini-4k-instruct",
         "type": "instruct",
-        # Use the native Transformers Phi-3 implementation; the repo's remote code
-        # crashes in generate() with current transformers.
+        # Native Phi-3 implementation (the remote code fails).
         "trust_remote_code": False,
         "legacy_template": "<user>\n{prompt}<end>\n<assistant>",
         "max_context": 4096,
@@ -161,12 +145,10 @@ MODELS = {
         "legacy_template": "{prompt}",
         "max_context": 2048,
         "gated": True,
-        # MobileLLM's repo does not ship a usable fast tokenizer; it uses the
-        # LLaMA-2 SentencePiece vocabulary.
+        # MobileLLM uses the LLaMA-2 slow tokenizer.
         "tokenizer_override": "hf-internal-testing/llama-tokenizer",
     },
-    # Qwen3 needs transformers >= 4.51 and Gemma 3 >= 4.53. Llama 3.2 and Gemma 3 are
-    # gated: accept their licences on huggingface.co with the account of HF_TOKEN.
+    # Qwen3 needs transformers >= 4.51 and Gemma 3 >= 4.53.
     "qwen3-1.7b": {
         "name": "Qwen/Qwen3-1.7B-Base",
         "type": "base",
@@ -206,8 +188,7 @@ MODELS = {
         "trust_remote_code": False,
     },
     "gemma3-4b": {
-        # Multimodal checkpoint: only text is fed. The idle vision tower is excluded
-        # from num_parameters_text in run_metadata.
+        # Multimodal checkpoint: only text is fed.
         "name": "google/gemma-3-4b-pt",
         "type": "base",
         "legacy_template": "{prompt}",
@@ -264,7 +245,7 @@ def load_model_and_tokenizer(model_key: str, device: str):
         if "tokenizer_override" in cfg else AutoTokenizer.from_pretrained(tok_name, trust_remote_code=remote)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
-    # Keep the END of a long prompt (the question / "Answer:" cue) if it must be cut.
+    # Truncate long prompts from the left.
     tokenizer.truncation_side = "left"
     model = AutoModelForCausalLM.from_pretrained(
         name, dtype=dtype, low_cpu_mem_usage=True, trust_remote_code=remote
@@ -297,13 +278,12 @@ def render_prompt(task_prompt: str, dtype: str, tokenizer, model_cfg: Dict, lega
         text = tokenizer.apply_chat_template(
             [{"role": "user", "content": task_prompt}], tokenize=False, add_generation_prompt=True
         )
-        # The rendered template already contains BOS where the model expects it.
+        # The template already contains BOS.
         return text, False, "hf_chat_template"
     return task_prompt, True, "none"
 
 
-# HumanEval stop sequences of the official Codex evaluation (Chen et al., 2021):
-# generation ends at the first top-level line after the function body.
+# Codex stop sequences for HumanEval (Chen et al., 2021)
 CODE_STOP_STRINGS = ["\nclass", "\ndef", "\n#", "\nif", "\nprint"]
 
 CODE_INSTRUCTION = (
@@ -314,17 +294,7 @@ CODE_INSTRUCTION = (
 
 
 def code_prompt_mode(model_cfg: Dict, args) -> str:
-    """How HumanEval is posed to a model.
-
-    completion -- standard HumanEval: the raw prompt (signature + docstring) and the
-                  model writes the body; generation stops at the Codex stop sequences.
-                  Default for base (not instruction-tuned) models.
-    instruct   -- the prompt inside an instruction, wrapped in the model's chat
-                  template; the answer is taken from the ```python block.
-                  Default for chat/instruct models.
-    legacy     -- an instruction header ending in "# Your solution:", without a chat
-                  template.
-    """
+    """How HumanEval is posed to a model."""
     if args.code_prompt != "auto":
         return args.code_prompt
     return "instruct" if model_cfg["type"] in ("chat", "instruct") else "completion"
@@ -364,15 +334,11 @@ def generation_kwargs(dtype: str, cfg: Dict, args, tokenizer, model_cfg: Optiona
     else:
         kw = {"max_new_tokens": cfg["max_new_tokens"], "do_sample": True, "temperature": 0.7, "top_p": 0.9}
         dec = "sample(T=0.7,p=0.9)"
-    # Short-answer tasks: stop at the end of the first answer line (lm-eval style
-    # "until: ['\n']").  Otherwise base models keep generating new questions until
-    # max_new_tokens, so their energy measures the token budget, not the answer.
+    # Short answers stop at the end of the first line.
     if args.answer_stops and (cfg["multiple_choice"] or dtype == "question_answer"):
         kw["_answer_stops"] = ["\n"]
         dec += "+stop_newline"
-    # Base models have no end-of-turn signal after "Summary:", so they repeat text
-    # until max_new_tokens. Stop at the end of the first summary paragraph; lead-in
-    # lines ending in ':' and blank lines are skipped. Chat models stop at EOS.
+    # Base-model summaries stop at the end of the first paragraph.
     if (dtype == "text_summarization" and args.summ_stops and model_cfg is not None
             and model_cfg.get("type") == "base"):
         kw["_answer_stops"] = ["\n"]
@@ -387,9 +353,7 @@ _SENTENCE = re.compile(r"[^.!?\n]+[.!?]")
 
 
 def repeated_sentence_index(body: str, min_words: int = 4) -> Optional[int]:
-    """Start of the first sentence (>= min_words words) that repeats an earlier
-    sentence of the same generation, comparing lower-cased words only; None if
-    nothing repeats.  Base models often restate their summary in a loop."""
+    """Index of the first repeated sentence, or None."""
     seen = set()
     for m in _SENTENCE.finditer(body):
         key = " ".join(re.findall(r"[a-z0-9]+", m.group(0).lower()))
@@ -401,14 +365,7 @@ def repeated_sentence_index(body: str, min_words: int = 4) -> Optional[int]:
 
 
 def answer_cut_index(body: str, stops: List[str], skip_leadin: bool = False) -> Optional[int]:
-    """Index in ``body`` (generated text without leading whitespace) where the answer
-    ends, i.e. the first stop string -- or None if no qualifying stop yet.
-
-    skip_leadin=True (summarization, base models): a stop is ignored when the line
-    it ends is empty or only a lead-in ending with ':' (e.g. MobileLLM's
-    "The following text is a summary of the text above:"), so the summary that
-    follows the lead-in is kept.  In that mode the answer also ends where the
-    model starts repeating a sentence it already wrote (repeated_sentence_index)."""
+    """Index where the answer ends, or None."""
     rep_i = repeated_sentence_index(body) if skip_leadin else None
     i = _first_stop(body, stops, skip_leadin)
     cands = [x for x in (i, rep_i) if x is not None]
@@ -423,8 +380,7 @@ def _first_stop(body: str, stops: List[str], skip_leadin: bool) -> Optional[int]
             return None
         i, st = min(hits)
         line = body[:i].rsplit("\n", 1)[-1].strip()
-        # A line that is empty or only a lead-in ending with ':' (e.g. "Answer:"
-        # followed by the letter on the next line) does not end the answer.
+        # Empty lines and lead-ins ending in ':' do not end the answer.
         if line == "" or line.endswith(":"):
             pos = i + len(st)
             continue
@@ -432,11 +388,7 @@ def _first_stop(body: str, stops: List[str], skip_leadin: bool) -> Optional[int]
 
 
 class StopAfterAnswer(StoppingCriteria):
-    """Stops generation once the newly generated text contains a qualifying stop
-    string (see answer_cut_index), ignoring leading whitespace so an answer that
-    starts with a newline is not cut to nothing.  Used for short answers (MC, QA)
-    and for base-model summaries, where base models otherwise keep writing new
-    questions or repeat the summary until the token limit."""
+    """Stop generation at the end of the answer."""
 
     def __init__(self, tokenizer, prompt_len: int, stops: List[str], skip_leadin: bool = False):
         self.tokenizer = tokenizer
@@ -456,7 +408,7 @@ def cut_after_answer(text: str, stops: List[str], skip_leadin: bool = False) -> 
     i = answer_cut_index(body, stops, skip_leadin)
     out = body if i is None else body[:i].rstrip()
     if skip_leadin:
-        # drop lead-in lines such as "The following text is a summary of the text above:"
+        # drop lead-in lines
         lines = out.split("\n")
         while len(lines) > 1 and (lines[0].strip() == "" or lines[0].strip().endswith(":")):
             lines.pop(0)
@@ -489,9 +441,7 @@ def run_generation(model, tokenizer, text: str, add_special: bool, gen_kw: Dict,
     t1 = time.perf_counter()
     n_in = enc["input_ids"].shape[1]
     new_ids = out[0, n_in:]
-    # Decode prompt+answer and remove the decoded prompt: SentencePiece tokenizers
-    # (MobileLLM, TinyLlama) drop the leading space of a token decoded on its own,
-    # which would break the indentation of HumanEval function bodies.
+    # Decode with the prompt to keep the first token's leading space.
     full_text = tokenizer.decode(out[0].to("cpu"), skip_special_tokens=True)
     prompt_text = tokenizer.decode(enc["input_ids"][0].to("cpu"), skip_special_tokens=True)
     if full_text.startswith(prompt_text):
@@ -504,8 +454,7 @@ def run_generation(model, tokenizer, text: str, add_special: bool, gen_kw: Dict,
     return {
         "t0": t0,
         "t1": t1,
-        # Completion-style code: the first line's indentation is part of the
-        # program, so only trailing whitespace is removed.
+        # Keep the first line's indentation.
         "text": text_out.rstrip() if "stop_strings" in gen_kw else text_out.strip(),
         "input_tokens": int(n_in),
         "output_tokens": n_out,
@@ -534,7 +483,7 @@ def load_dataset(csv_path: str):
     before = len(df)
     df = df[df[in_col].notna() & df[in_col].astype(str).str.strip().ne("")]
     if dtype == "question_answer":
-        # Ask each question with at least one reference answer exactly once.
+        # One row per question with a reference answer.
         if "Answers" not in df.columns:
             print("  WARNING: this QA file has no `Answers` column, so it is not the NQ-Open file. "
                   "Run `python Datasets/prepare_nq_open.py` first.")
@@ -555,22 +504,7 @@ def select_samples(df: pd.DataFrame, n: int, seed: int) -> pd.DataFrame:
 
 # Output helpers
 class RowSink:
-    """Raw per-pass output: one CSV per (model, dataset, scoring, run), appended
-    each time an energy window closes, so a crash loses at most one window.
-
-    Resume (default): if the job is resubmitted, the existing CSV is reloaded and
-    the pass continues where it stopped.
-      * <scoring>_run<r>.settings.json  -- the settings the pass was started with.
-        If they differ now (other code version, token budget, dataset file, ...),
-        the old files are moved aside (*.stale_<time>) and the pass restarts, so
-        results produced under different settings are never mixed.
-      * <scoring>_run<r>.done           -- written when the pass finished; a done
-        pass is skipped entirely (no idle measurement, no warm-up).
-      * Energy windows are kept or redone as a whole: a window is kept only if
-        all of its rows are present (the last line of a killed job may be cut
-        off) and none of them recorded an error.  Dropping part of a window would
-        break the window energy total.
-    """
+    """Per-pass output CSV, appended after each energy window."""
 
     def __init__(self, out_dir: str, model_key: str, dataset: str, scoring: str, run_idx: int,
                  settings: Dict, resume: bool = True):
@@ -631,12 +565,12 @@ class RowSink:
             keep = ~has_err
         df = df[keep]
         dropped = n_before - len(df)
-        # rewrite the file cleanly (atomic), without cut-off lines or dropped windows
+        # rewrite the file atomically
         tmp = self.path.with_name(self.path.name + ".tmp")
         df.to_csv(tmp, index=False)
         os.replace(tmp, self.path)
         if dropped and self.done_path.exists():
-            self.done_path.unlink()  # something must be redone, so the pass is not finished
+            self.done_path.unlink()
         self.rows = df.to_dict("records")
         self.done_ids = set(int(x) for x in df["Sample_ID"]) if len(df) else set()
         msg = f"[resume] {self.label}: {len(self.done_ids)} samples already done"
@@ -671,9 +605,8 @@ def file_fingerprint(path: str) -> str:
 
 def pass_settings(args, model_cfg: Dict, dataset_name: str, dataset_sha1: str, scoring: str, run_idx: int,
                   dtype: Optional[str] = None) -> Dict:
-    """Everything that changes what a pass produces.  A pass only resumes if this is identical."""
-    # Only the options that affect THIS pass, so e.g. changing the multiple-choice
-    # token budget does not restart HumanEval or summarization passes on resume.
+    """Everything that changes what a pass produces."""
+    # Only the options that affect THIS pass, so e.g.
     keys = ["num_samples", "random_seed", "max_input_tokens", "energy_window_s", "energy_attribution",
             "power_poll_ms", "warmup", "idle_duration_s", "idle_settle_s"]
     if scoring == "generative":
@@ -728,8 +661,7 @@ def base_row(run_idx, model_key, model_cfg, dataset_name, dtype, scoring, sample
 # One (model, dataset, scoring, run) pass
 def run_pass(model, tokenizer, model_key, model_cfg, samples, dtype, cfg, dataset_name, scoring,
              run_idx, args, device, gpu_monitor, idle_w, cpu_monitor, sink: "RowSink") -> List[Dict]:
-    # The start time goes into the window IDs so windows from a resumed attempt
-    # never collide with windows written by an earlier attempt of the same pass.
+    # Start time in window IDs keeps resumed windows unique.
     attempt = datetime.now().strftime("%Y%m%d%H%M%S")
     meter = EnergyWindowMeter(
         gpu_monitor if device == "cuda" else None,
@@ -817,15 +749,10 @@ def run_pass(model, tokenizer, model_key, model_cfg, samples, dtype, cfg, datase
     return sink.rows
 
 
-# Attribution calibration (validation of the per-sample approximation)
+# Attribution calibration
 def run_attribution_calibration(model, tokenizer, model_key, model_cfg, samples, dtype, cfg, dataset_name,
                                 args, device, gpu_monitor, idle_w) -> List[Dict]:
-    """For N randomly chosen items, run the same item R times back to back
-    inside its own energy window.  Window net energy / R is a high-accuracy
-    reference for that item's per-sample energy, against which the
-    attributed per-sample estimates of the main run are compared
-    (Metric_Code/energy_attribution_validation.py).  Greedy decoding makes
-    the R repetitions identical computations."""
+    """Measure N items R times each to validate per-item attribution."""
     if not (gpu_monitor and gpu_monitor.available):
         return []
     rng = random.Random(args.random_seed)
@@ -1008,8 +935,7 @@ def save_results(results_df: pd.DataFrame, calib_df: pd.DataFrame, meta: Dict, o
     os.makedirs(output_dir, exist_ok=True)
     model_tag = "-".join(sorted(results_df["Model"].unique()))
     csv_path = os.path.join(output_dir, f"benchmark_results_{model_tag}.csv")
-    # Also merge with the copy in final_dir, so a run over only some datasets (or from a
-    # different scratch dir) adds to / replaces those rows instead of wiping the rest.
+    # Merge with existing results in final_dir.
     final_copy = os.path.join(final_dir, os.path.basename(csv_path)) if final_dir else None
     if not os.path.exists(csv_path) and final_copy and os.path.exists(final_copy):
         csv_path_existing = final_copy

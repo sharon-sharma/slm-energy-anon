@@ -1,40 +1,4 @@
-"""
-Bootstrap confidence intervals over items.
-
-For every model x task x scoring method, the items (questions, problems,
-articles) are resampled with replacement B times (default 1,000) and the 95%
-percentile interval is reported for
-
-  * mean net GPU energy per item (J)
-  * capability (accuracy / pass@1 / ROUGE-L / exact match)
-  * CPE = capability / energy, and CPE above the task's floor
-
-Every item is first averaged over runs (energy and score), so the interval
-reflects which items happen to be in the benchmark, not run-to-run noise
-(that is reported separately as *_RunStd by average_metric_calc.py).
-
-The bootstrap is *paired*: within a task, the same resampled item set is used
-for every model.  This also gives intervals for differences between two models
-on the same items (bootstrap_ci_energy_diff.csv / bootstrap_ci_capability_diff.csv),
-e.g. "is OLMo-1B really cheaper than MobileLLM-1B on PIQA?".
-
-Per-item energy is the attributed value GPU_Energy_Joules_IdleCorrected (each
-energy window's exact net energy split over its items); the attribution
-conserves each window's total, so the mean over items equals the exact
-window-based mean that average_metric_calc.py reports.
-
-Capability per item uses the same rules as the scoring scripts:
-  MMLU / PIQA / Social IQA, loglik       argmax of LL_Choices (acc; acc_norm = per byte for PIQA / Social IQA)
-  MMLU, generative                        accuracyMMLU.extract_answer
-  PIQA / Social IQA, generative           tasks.extract_choice_number
-  HumanEval                               metrics/humaneval_per_item.csv (run accuracyHumanEval.py first)
-  NQ-Open                                 accuracyQA exact match against every accepted answer
-  Summarization                           ROUGE-L F1 (rouge_score, with stemming)
-
-Usage (after the benchmark results are in combined_results and accuracyHumanEval.py has run):
-    python Code/Metric_Code/bootstrap_ci.py                  # B = 1000, seed 0
-    python Code/Metric_Code/bootstrap_ci.py --n-boot 1000 --seed 0 --results-dir results_final/combined_results
-"""
+"""Bootstrap confidence intervals over items."""
 
 import argparse
 import json
@@ -51,7 +15,7 @@ from common import paths as slm_paths  # noqa: E402
 from common.load_results import load_all_benchmark_results  # noqa: E402
 from common.tasks import extract_choice_number, load_dataset_file  # noqa: E402
 
-TASK_OF = {  # Dataset_Type -> (task label, capability metric, floor)
+TASK_OF = {
     "mmlu": ("MMLU", "accuracy", 1 / 4),
     "piqa": ("PIQA", "accuracy", 1 / 2),
     "social_iqa": ("SocialIQA", "accuracy", 1 / 3),
@@ -117,7 +81,7 @@ def cap_humaneval(df: pd.DataFrame, per_item_path: Path) -> pd.Series:
 
 
 def item_table(df: pd.DataFrame, args) -> pd.DataFrame:
-    """One row per model x task x scoring x item: energy and capability averaged over runs."""
+    """Per-item energy and capability, averaged over runs."""
     parts = []
     for (dtype, scoring), g in df.groupby(["Dataset_Type", "Scoring_Method"]):
         if dtype not in TASK_OF:
@@ -161,7 +125,7 @@ def bootstrap(items: pd.DataFrame, n_boot: int, seed: int, level: float):
         keep = E.notna().all(axis=1) & C.notna().all(axis=1)   # items present for every model
         E, C = E[keep], C[keep]
         n = len(E)
-        # paired resampling: one count matrix (B x n), shared by all models of this task
+        # paired resampling, shared by all models
         counts = rng.multinomial(n, np.full(n, 1.0 / n), size=n_boot).astype(np.float32)
         bE = counts @ E.to_numpy(np.float64) / n          # B x models
         bC = counts @ C.to_numpy(np.float64) / n

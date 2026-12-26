@@ -1,30 +1,4 @@
-"""Energy per unit of estimated compute (J per TFLOP) for each model.
-
-This is the first-order split used in the paper (RQ2): how much computation a
-model needs versus how efficiently the GPU executes it.
-
-Compute is estimated as 2N FLOPs per processed token, where N is the parameter
-count of the text model and "processed tokens" = input tokens + generated tokens.
-N is read from run_metadata_<model>.json (num_parameters_text, which excludes a
-vision tower such as Gemma-3-4B's); otherwise the model-card values in PARAMS are used.  This
-ignores attention cost and embedding look-ups, so it is only a rough estimate.
-
-For each model we sum, over the three generation-heavy tasks (HumanEval,
-NQ-Open, summarization), the mean net energy per item and the mean estimated
-compute per item, and divide the two:
-
-    J/TFLOP = sum_task E_task / sum_task (2 N (in_task + out_task) / 1e12)
-
-where E_task, in_task and out_task are the per-item means from
-energy_summary_by_model_dataset.csv (generative scoring, averaged over runs).
-This is "total energy over total compute"; it weights each task by its compute
-per item, so summarization and HumanEval dominate.  The option --per-task-mean
-instead averages the three per-task ratios with equal weight (an earlier draft
-of the paper used that variant; the model order is the same either way).
-
-Usage:
-    python Code/Metric_Code/energy_per_tflop.py --metrics-dir results_final_V3/metrics
-"""
+"""Energy per unit of estimated compute (J per TFLOP) for each model."""
 import argparse
 import json
 import sys
@@ -35,8 +9,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common import paths as slm_paths  # noqa: E402
 
-# Total parameter counts (including embeddings), from the model cards /
-# Hugging Face checkpoints of the exact models evaluated.
+# Parameter counts from the model cards (fallback).
 PARAMS = {
     "mobilellm": 1.01e9,    # facebook/MobileLLM-1B
     "tinyllama": 1.10e9,    # TinyLlama/TinyLlama-1.1B-Chat-v1.0
@@ -58,7 +31,7 @@ NAMES = {"mobilellm": "MobileLLM-1B", "tinyllama": "TinyLlama-1.1B", "olmo-1b": 
 
 
 def params_from_metadata(meta_dir: Path) -> dict:
-    """{model_key: text-model parameter count} from run_metadata_*.json, where recorded."""
+    """Parameter counts from run_metadata_*.json."""
     out = {}
     for f in sorted(meta_dir.glob("run_metadata_*.json")):
         try:

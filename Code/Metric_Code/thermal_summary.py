@@ -1,11 +1,4 @@
-"""Summarise the sidecar logs written by Code/tools/gpu_thermal_log.py.
-
-Only samples where the GPU was busy (utilisation >= 10 %) are counted.  Throttle-reason
-bits (NVML clocks-event reasons):
-  0x04 software power cap        0x08 hardware slowdown
-  0x20 software thermal slowdown 0x40 hardware thermal slowdown   0x80 power brake
-Writes metrics/gpu_thermal_summary.csv.
-"""
+"""Summarise the sidecar logs written by Code/tools/gpu_thermal_log.py."""
 import argparse
 import glob
 import sys

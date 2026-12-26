@@ -1,19 +1,4 @@
-"""
-Validates the per-sample energy attribution against a high-accuracy reference.
-
-The benchmark's --calibrate-n N --calibrate-reps R option runs N randomly
-chosen items per (model, dataset) R times back to back in a dedicated energy
-window (greedy decoding, so the R repetitions are identical computations).
-Window net energy / R is the reference per-sample energy of that item
-(error ~ counter refresh period x power / (R x latency), i.e. < 1 % for
-R = 50 on MMLU-length samples).
-
-This script joins those references to the attributed estimates of the same
-items from the main (generative, greedy-for-MC) pass and reports, per
-(model, dataset): mean signed error, MAPE, median APE, Pearson/Spearman
-correlation, for both the power-weighted attribution (headline per-sample
-column) and the time-weighted fallback.
-"""
+"""Validates the per-sample energy attribution against a high-accuracy reference."""
 
 import argparse
 import glob
