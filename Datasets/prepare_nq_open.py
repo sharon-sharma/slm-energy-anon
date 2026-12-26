@@ -90,7 +90,7 @@ def main():
         df, repo, sha, files = load_with_datasets(args.revision)
         method = "datasets.load_dataset"
 
-    # ---- sanity checks: this must be the 3,610-question NQ-Open evaluation split ----
+    # sanity checks: this must be the 3,610-question NQ-Open evaluation split
     if len(df) != N_SPLIT or not {"question", "answer"} <= set(df.columns):
         raise SystemExit(f"Unexpected split: {len(df)} rows, columns {list(df.columns)} (expected {N_SPLIT}, "
                          f"question/answer). Not writing the CSV.")

@@ -3,20 +3,14 @@ Average latency / energy per model and per model x dataset x scoring method.
 
 Headline energy column: GPU_Net_Energy_per_Sample_J
 
-* New results (energy windows): sum of the idle-corrected net energy of every
-  window / number of samples.  This is exact up to the counter's own accuracy
-  -- it does not depend on how a window's energy is split between its
-  samples.
-* Run-1 results (per-sample counter reads, no windows): mean of the
-  *unclipped* per-sample idle-corrected energy, GPU_Energy_Joules -
-  idle_W * latency_s.  (The stored GPU_Energy_Joules_IdleCorrected column was
-  clipped at 0 per sample, which inflated the short-task averages by
-  70-150 %.)  Note that run-1 latency still contains the monitor-thread
-  wait, so these legacy numbers remain approximate.
+Sum of the idle-corrected net energy of every energy window / number of samples.
+This does not depend on how a window's energy is split between its samples.
+Results without energy windows use the unclipped per-sample value
+GPU_Energy_Joules - idle_W * latency_s.
 
 Spread:
   *_Std            standard deviation over samples (per-sample values are
-                   attributed estimates for the new results -- see paper)
+                   attributed estimates)
   *_RunStd         standard deviation of the per-run means (needs --num-runs > 1)
   *_WindowStd      standard deviation over energy windows of the per-sample
                    energy in that window (window net / samples in window)
@@ -55,7 +49,7 @@ GROUP = ["Model", "Dataset", "Dataset_Type", "Scoring_Method"]
 
 
 def add_legacy_columns(df: pd.DataFrame) -> pd.DataFrame:
-    """For run-1 rows (no Energy_Window_ID) derive the unclipped idle-corrected energy."""
+    """For rows without Energy_Window_ID, derive the unclipped idle-corrected energy."""
     df = df.copy()
     if "Energy_Window_ID" not in df.columns:
         df["Energy_Window_ID"] = np.nan
@@ -117,8 +111,8 @@ def main():
         df["Run_Number"] = 1
 
     by_md = summarise(df, GROUP)
-    # The per-model summary pools datasets, which mixes very different tasks; it is
-    # kept for continuity but the paper should report per model x dataset numbers.
+    # The per-model summary pools very different tasks; the paper reports per
+    # model x dataset numbers.
     by_m = summarise(df, ["Model", "Scoring_Method"])
 
     pd.set_option("display.width", 250)

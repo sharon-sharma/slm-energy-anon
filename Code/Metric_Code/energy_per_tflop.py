@@ -1,14 +1,12 @@
 """Energy per unit of estimated compute (J per TFLOP) for each model.
 
-This is the first-order split used in the paper (Results, "Same Size, Different
-Efficiency"): how much computation a model needs versus how efficiently the GPU
-executes it.
+This is the first-order split used in the paper (RQ2): how much computation a
+model needs versus how efficiently the GPU executes it.
 
 Compute is estimated as 2N FLOPs per processed token, where N is the parameter
 count of the text model and "processed tokens" = input tokens + generated tokens.
-N is read from run_metadata_<model>.json (num_parameters_text, recorded by the
-benchmark since the official-MMLU revision; it excludes a vision tower such as
-Gemma-3-4B's); for older results the model-card values in PARAMS are used.  This
+N is read from run_metadata_<model>.json (num_parameters_text, which excludes a
+vision tower such as Gemma-3-4B's); otherwise the model-card values in PARAMS are used.  This
 ignores attention cost and embedding look-ups, so it is only a rough estimate.
 
 For each model we sum, over the three generation-heavy tasks (HumanEval,
@@ -46,7 +44,6 @@ PARAMS = {
     "gemma-2b": 2.51e9,     # google/gemma-2b
     "qwen2.5-3b": 3.09e9,   # Qwen/Qwen2.5-3B
     "phi3-mini": 3.82e9,    # microsoft/Phi-3-mini-4k-instruct
-    # newer models: model-card values, used only if run_metadata has no count
     "qwen3-1.7b": 1.7e9,    # Qwen/Qwen3-1.7B-Base
     "qwen3-4b": 4.0e9,      # Qwen/Qwen3-4B-Base
     "llama3.2-1b": 1.23e9,  # meta-llama/Llama-3.2-1B

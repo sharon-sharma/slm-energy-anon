@@ -6,23 +6,19 @@ Source : Hugging Face dataset `cais/mmlu` (the copy maintained by the MMLU autho
 Cite   : Hendrycks et al. (2021), "Measuring Massive Multitask Language Understanding", ICLR.
          MMLU is released under the MIT licence.
 
-Run once on the cluster (needs access to huggingface.co, like the model downloads):
+Run once (needs access to huggingface.co):
 
     python Datasets/prepare_mmlu.py
 
 The script refuses to write the CSV unless the split has exactly 14,042 questions,
-57 subjects and four options per question, so the file can never again be a partial
-or relabelled copy (the previous MMLU.csv had 13,869 unique questions, 182
-duplicates and 823 rows without a subject; see Datasets/README.md).
+57 subjects and four options per question.
 
 Output:
     Datasets/MMLU.csv              columns: id, prompt, A, B, C, D, answer (letter), subject
     Datasets/MMLU.provenance.json  repo, config, split, HF revision, files, SHA-256
 
-The column names are the ones the benchmark already expects (prompt, A-D, answer,
-subject), so no other code has to change.  Questions are kept in the order of the
-official split and are not deduplicated (the official split contains a handful of
-repeated questions; standard MMLU evaluation keeps them).
+Questions are kept in the order of the official split and are not deduplicated,
+as in standard MMLU evaluation.
 """
 
 import argparse

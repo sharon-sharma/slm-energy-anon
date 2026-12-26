@@ -2,15 +2,10 @@
 Generative accuracy for the numbered-choice commonsense tasks.
 
 * PIQA (real; 2 choices, Dataset_Type "piqa")
-* Social IQA (3 choices, Dataset_Type "social_iqa"; this is what run 1 called
-  "PIQA")
+* Social IQA (3 choices, Dataset_Type "social_iqa")
 
-New results carry the gold choice in Expected_Output / Gold_Index, so no join
-with the dataset file is needed.  Run-1 results (Expected_Output = text of answerA) are scored against
-SocialIQA.csv by joining on the context; contexts shared by several questions
-with *different* labels are ambiguous and are dropped (run 1's join silently
-duplicated them).  Run-1 rows are recognised by Dataset_Type "social_iqa"
-together with a non-numeric Expected_Output.
+The gold choice is read from Expected_Output / Gold_Index. Results in an older
+format (Expected_Output = answer text) are matched to SocialIQA.csv by context.
 """
 
 import argparse
@@ -73,14 +68,14 @@ def main():
     ap = argparse.ArgumentParser(description="Generative accuracy for PIQA / Social IQA")
     ap.add_argument("--results-dir", type=str, default=None)
     ap.add_argument("--social-iqa-path", type=str, default=None,
-                    help="Ground truth for run-1 results (default Datasets/SocialIQA.csv)")
+                    help="Ground truth for older-format results (default Datasets/SocialIQA.csv)")
     ap.add_argument("--out", type=str, default=None, help="default metrics/accuracy_piqa.csv")
     args = ap.parse_args()
 
     df = load_all_benchmark_results(results_dir=args.results_dir, scoring="generative")
     metrics_dir = Path(args.out).parent if args.out else slm_paths.metrics_dir()
 
-    # Run-1 rows: Dataset_Type "social_iqa" (file PIQA.csv) with the text of answerA in Expected_Output.
+    # Older format: Dataset_Type "social_iqa" with the answer text in Expected_Output.
     is_legacy = df["Dataset_Type"].isin(["social_iqa", "social_reasoning"]) & \
         ~df["Expected_Output"].astype(str).str.strip().isin(["1", "2", "3"])
     if is_legacy.any():

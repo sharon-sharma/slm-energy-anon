@@ -1,25 +1,12 @@
 """
-Multi-model, multi-dataset SLM benchmark with measured GPU energy.
+Benchmark small language models on six tasks and measure latency and GPU energy.
 
-What changed relative to the first full run (see CHANGES.md for the full list):
-
-* Latency is timed with time.perf_counter() around model.generate() (or the
-  log-likelihood forward pass) plus torch.cuda.synchronize() only.  It no
-  longer includes tokenisation, decoding, or the power-monitor thread's
-  50 ms sleep, which previously quantised every latency to ~50 ms steps.
-* Energy is read over tick-aligned *energy windows* spanning many
-  consecutive single-sample generations; the idle correction is applied to
-  the window total (never clipped) and the window's net energy is
-  attributed back to its samples (see common/gpu_energy.py).
-* Multiple-choice tasks (MMLU, PIQA, Social IQA) are scored two ways and both
-  are recorded (Scoring_Method column): "generative" (the original
-  constrained-generation protocol) and "loglik" (lm-eval-style
-  log-likelihood ranking of the answer options).
-* Only the newly generated tokens are decoded into Generated_Output.
-* Chat/instruct models use their tokenizer's own chat template
-  (--legacy-templates restores the old hand-written ones).
-* PIQA is the real PIQA (goal/sol1/sol2); the old PIQA.csv was Social IQA and
-  is kept as SocialIQA.csv.
+Every item runs at batch size 1. Latency is the time of model.generate() (or the
+log-likelihood forward pass) with torch.cuda.synchronize(). Energy is read from the
+NVML energy counter over windows of consecutive items; idle power is subtracted and
+each window's net energy is attributed to its items (see common/gpu_energy.py).
+Multiple-choice tasks are scored both by generation and by log-likelihood
+(Scoring_Method column).
 """
 
 import argparse
@@ -54,19 +41,9 @@ warnings.filterwarnings("ignore")
 
 from transformers import AutoModelForCausalLM, AutoTokenizer, StoppingCriteria, StoppingCriteriaList
 
-# ------------------------------------------------------------------
-# Compatibility shim for models that ship their own (older) modelling
-# code via trust_remote_code -- MobileLLM-1B in particular.  Its
-# prepare_inputs_for_generation() calls Cache methods that newer
-# transformers versions removed (get_max_length, seen_tokens,
-# get_usable_length), which crashes generate() with an AttributeError.
-# Run 1's harness caught errors from generate() and silently retried
-# with use_cache=False, so MobileLLM very likely ran WITHOUT a KV cache
-# in run 1 (consistent with its unusually high latency for a 1B model),
-# which is much slower and costs far more energy.  Here
-# we restore the old methods with their old meaning so MobileLLM runs
-# with the KV cache like every other model.
-# ------------------------------------------------------------------
+# MobileLLM-1B's remote modelling code calls Cache methods that newer transformers
+# versions removed (get_max_length, seen_tokens, get_usable_length). Restoring them
+# lets it run with the KV cache like every other model.
 try:
     from transformers.cache_utils import DynamicCache as _DynamicCache
 
@@ -103,13 +80,10 @@ def _code_fingerprint() -> str:
     return h.hexdigest()[:12]
 
 
-# e.g. "2026-10-energy-windows-v4-resume+3f9c2a1b7d04" (label kept for humans, hash for safety)
 CODE_VERSION = f"{CODE_VERSION_LABEL}+{_code_fingerprint()}"
 
 
-# ============================================================
 # Device & dtype helpers
-# ============================================================
 def get_device(device_override: Optional[str] = None) -> str:
     if device_override == "cuda" and torch.cuda.is_available():
         return "cuda"
@@ -145,16 +119,13 @@ def device_sync(device: str):
             pass
 
 
-# ============================================================
 # Model configurations
-# ============================================================
 MODELS = {
     "phi3-mini": {
         "name": "microsoft/Phi-3-mini-4k-instruct",
         "type": "instruct",
-        # Transformers has a native Phi-3 implementation. The repo's own remote
-        # modelling_phi3.py is written for older transformers and crashes in
-        # generate() ('DynamicCache' object has no attribute 'seen_tokens').
+        # Use the native Transformers Phi-3 implementation; the repo's remote code
+        # crashes in generate() with current transformers.
         "trust_remote_code": False,
         "legacy_template": "<user>\n{prompt}<end>\n<assistant>",
         "max_context": 4096,
@@ -194,11 +165,8 @@ MODELS = {
         # LLaMA-2 SentencePiece vocabulary.
         "tokenizer_override": "hf-internal-testing/llama-tokenizer",
     },
-    # ---- newer models (added for the revision; all base / pre-trained checkpoints) ----
-    # All have native Transformers implementations, so remote code is not trusted.
-    # Qwen3 needs transformers >= 4.51; Gemma 3 >= 4.50 (4.53+ for gemma-3-4b-pt with
-    # AutoModelForCausalLM); Llama 3.2 and Gemma 3 are gated: accept the licence on
-    # huggingface.co with the account whose HF_TOKEN the jobs use.
+    # Qwen3 needs transformers >= 4.51 and Gemma 3 >= 4.53. Llama 3.2 and Gemma 3 are
+    # gated: accept their licences on huggingface.co with the account of HF_TOKEN.
     "qwen3-1.7b": {
         "name": "Qwen/Qwen3-1.7B-Base",
         "type": "base",
@@ -238,9 +206,8 @@ MODELS = {
         "trust_remote_code": False,
     },
     "gemma3-4b": {
-        # Multimodal checkpoint (text decoder + SigLIP vision tower).  Only text is fed;
-        # the vision tower stays loaded but idle.  Its parameters are recorded separately
-        # in run_metadata (num_parameters_text excludes them).
+        # Multimodal checkpoint: only text is fed. The idle vision tower is excluded
+        # from num_parameters_text in run_metadata.
         "name": "google/gemma-3-4b-pt",
         "type": "base",
         "legacy_template": "{prompt}",
@@ -251,9 +218,7 @@ MODELS = {
 }
 
 
-# ============================================================
 # CPU energy estimate (only used for --device cpu; TDP heuristic)
-# ============================================================
 def estimate_cpu_energy(duration_s: float, cpu_percent_avg: Optional[float]) -> Tuple[float, float]:
     cpu_count = psutil.cpu_count(logical=True) or 1
     tdp = 15 if cpu_count <= 4 else (65 if cpu_count <= 16 else 125)
@@ -287,9 +252,7 @@ class CPUMonitor:
         return sum(self.vals) / len(self.vals) if self.vals else 0.0
 
 
-# ============================================================
 # Model loading
-# ============================================================
 def load_model_and_tokenizer(model_key: str, device: str):
     cfg = MODELS[model_key]
     name = cfg["name"]
@@ -322,13 +285,11 @@ def model_revision(name: str) -> str:
         return "unknown"
 
 
-# ============================================================
 # Prompt rendering
-# ============================================================
 def render_prompt(task_prompt: str, dtype: str, tokenizer, model_cfg: Dict, legacy: bool) -> Tuple[str, bool, str]:
     """Returns (text, add_special_tokens, template_name)."""
     if dtype == "code_generation":
-        # HumanEval prompts are completion-style; no chat template (as in run 1).
+        # HumanEval prompts are completion-style, without a chat template.
         return task_prompt, True, "none"
     if legacy:
         return model_cfg["legacy_template"].format(prompt=task_prompt), True, "legacy"
@@ -361,8 +322,8 @@ def code_prompt_mode(model_cfg: Dict, args) -> str:
     instruct   -- the prompt inside an instruction, wrapped in the model's chat
                   template; the answer is taken from the ```python block.
                   Default for chat/instruct models.
-    legacy     -- run 1's instruction header + "# Your solution:" with no chat
-                  template (base models mostly looped or stopped immediately on it).
+    legacy     -- an instruction header ending in "# Your solution:", without a chat
+                  template.
     """
     if args.code_prompt != "auto":
         return args.code_prompt
@@ -385,9 +346,7 @@ def build_prompt(row, dtype: str, tokenizer, model_cfg: Dict, args) -> Tuple[str
                          args.legacy_templates)
 
 
-# ============================================================
 # Generation
-# ============================================================
 def generation_kwargs(dtype: str, cfg: Dict, args, tokenizer, model_cfg: Optional[Dict] = None) -> Tuple[Dict, str]:
     if cfg["multiple_choice"]:
         max_new = args.mc_max_new_tokens or cfg["max_new_tokens"]
@@ -411,10 +370,9 @@ def generation_kwargs(dtype: str, cfg: Dict, args, tokenizer, model_cfg: Optiona
     if args.answer_stops and (cfg["multiple_choice"] or dtype == "question_answer"):
         kw["_answer_stops"] = ["\n"]
         dec += "+stop_newline"
-    # Base models have no end-of-turn signal for "Summary:", so they copy or repeat
-    # text until max_new_tokens (Gemma/OLMo/MobileLLM: 80-100% in the smoke test).
-    # Stop at the end of the first summary paragraph; lead-in lines ending in ':'
-    # and blank lines are skipped.  Chat/instruct models stop on their own (EOS).
+    # Base models have no end-of-turn signal after "Summary:", so they repeat text
+    # until max_new_tokens. Stop at the end of the first summary paragraph; lead-in
+    # lines ending in ':' and blank lines are skipped. Chat models stop at EOS.
     if (dtype == "text_summarization" and args.summ_stops and model_cfg is not None
             and model_cfg.get("type") == "base"):
         kw["_answer_stops"] = ["\n"]
@@ -465,10 +423,8 @@ def _first_stop(body: str, stops: List[str], skip_leadin: bool) -> Optional[int]
             return None
         i, st = min(hits)
         line = body[:i].rsplit("\n", 1)[-1].strip()
-        # A line that is empty or only a lead-in ending with ':' (e.g. TinyLlama's
-        # "Answer:" followed by the letter on the NEXT line) does not end the answer.
-        # Before 2026-11-15 this applied only to summaries, so "Answer:\nA" was cut to
-        # "Answer:" and scored as invalid.
+        # A line that is empty or only a lead-in ending with ':' (e.g. "Answer:"
+        # followed by the letter on the next line) does not end the answer.
         if line == "" or line.endswith(":"):
             pos = i + len(st)
             continue
@@ -533,10 +489,9 @@ def run_generation(model, tokenizer, text: str, add_special: bool, gen_kw: Dict,
     t1 = time.perf_counter()
     n_in = enc["input_ids"].shape[1]
     new_ids = out[0, n_in:]
-    # Decode prompt+answer and remove the decoded prompt, instead of decoding the new
-    # tokens alone: SentencePiece/LLaMA tokenizers (MobileLLM, TinyLlama) drop the
-    # leading space of the first token when it is decoded on its own, which turned a
-    # 4-space HumanEval body indent into 3 spaces (IndentationError).
+    # Decode prompt+answer and remove the decoded prompt: SentencePiece tokenizers
+    # (MobileLLM, TinyLlama) drop the leading space of a token decoded on its own,
+    # which would break the indentation of HumanEval function bodies.
     full_text = tokenizer.decode(out[0].to("cpu"), skip_special_tokens=True)
     prompt_text = tokenizer.decode(enc["input_ids"][0].to("cpu"), skip_special_tokens=True)
     if full_text.startswith(prompt_text):
@@ -549,10 +504,8 @@ def run_generation(model, tokenizer, text: str, add_special: bool, gen_kw: Dict,
     return {
         "t0": t0,
         "t1": t1,
-        # Completion-style code (HumanEval base models): the output is the function
-        # body and its first line's indentation is part of the program, so only
-        # trailing whitespace is removed.  (.strip() here removed the first line's
-        # 4-space indent and made every base-model program an IndentationError.)
+        # Completion-style code: the first line's indentation is part of the
+        # program, so only trailing whitespace is removed.
         "text": text_out.rstrip() if "stop_strings" in gen_kw else text_out.strip(),
         "input_tokens": int(n_in),
         "output_tokens": n_out,
@@ -572,9 +525,7 @@ def run_loglik(model, tokenizer, row, dtype: str, max_len: int, device: str):
     return res
 
 
-# ============================================================
 # Datasets
-# ============================================================
 def load_dataset(csv_path: str):
     df = T.load_dataset_file(csv_path)
     dtype = T.detect_dataset_type(df)
@@ -583,13 +534,10 @@ def load_dataset(csv_path: str):
     before = len(df)
     df = df[df[in_col].notna() & df[in_col].astype(str).str.strip().ne("")]
     if dtype == "question_answer":
-        # Ask each question with at least one reference answer exactly once.  NQ-Open
-        # already has one row per question (all accepted answers in `Answers`), so this
-        # is a no-op there; it mattered for the run-1 file, which had one row per
-        # annotator and 242 rows without an answer.
+        # Ask each question with at least one reference answer exactly once.
         if "Answers" not in df.columns:
             print("  WARNING: this QA file has no `Answers` column, so it is not the NQ-Open file. "
-                  "Run `python Datasets/prepare_nq_open.py` first (CHANGES.md 2.17).")
+                  "Run `python Datasets/prepare_nq_open.py` first.")
         n0 = len(df)
         df = df[df["Answer"].notna() & df["Answer"].astype(str).str.strip().ne("")]
         df = df.drop_duplicates(subset=[in_col], keep="first")
@@ -605,9 +553,7 @@ def select_samples(df: pd.DataFrame, n: int, seed: int) -> pd.DataFrame:
     return df.sample(n=n, random_state=seed).reset_index(drop=True)
 
 
-# ============================================================
 # Output helpers
-# ============================================================
 class RowSink:
     """Raw per-pass output: one CSV per (model, dataset, scoring, run), appended
     each time an energy window closes, so a crash loses at most one window.
@@ -779,9 +725,7 @@ def base_row(run_idx, model_key, model_cfg, dataset_name, dtype, scoring, sample
     }
 
 
-# ============================================================
 # One (model, dataset, scoring, run) pass
-# ============================================================
 def run_pass(model, tokenizer, model_key, model_cfg, samples, dtype, cfg, dataset_name, scoring,
              run_idx, args, device, gpu_monitor, idle_w, cpu_monitor, sink: "RowSink") -> List[Dict]:
     # The start time goes into the window IDs so windows from a resumed attempt
@@ -798,7 +742,7 @@ def run_pass(model, tokenizer, model_key, model_cfg, samples, dtype, cfg, datase
                  args.max_input_tokens)
     gen_kw, decoding = generation_kwargs(dtype, cfg, args, tokenizer, model_cfg)
 
-    # ---- warm-up (not recorded): CUDA kernels, allocator, caches ----
+    # Warm-up (not recorded): CUDA kernels, allocator, caches
     for w in range(min(args.warmup, len(samples))):
         r = samples.iloc[w]
         if scoring == "generative":
@@ -873,9 +817,7 @@ def run_pass(model, tokenizer, model_key, model_cfg, samples, dtype, cfg, datase
     return sink.rows
 
 
-# ============================================================
 # Attribution calibration (validation of the per-sample approximation)
-# ============================================================
 def run_attribution_calibration(model, tokenizer, model_key, model_cfg, samples, dtype, cfg, dataset_name,
                                 args, device, gpu_monitor, idle_w) -> List[Dict]:
     """For N randomly chosen items, run the same item R times back to back
@@ -925,9 +867,7 @@ def run_attribution_calibration(model, tokenizer, model_key, model_cfg, samples,
     return out_rows
 
 
-# ============================================================
 # Main loop
-# ============================================================
 def run_benchmark(args, model_keys: List[str], dataset_paths: List[str], device: str):
     all_rows: List[Dict] = []
     calib_rows: List[Dict] = []
@@ -946,7 +886,7 @@ def run_benchmark(args, model_keys: List[str], dataset_paths: List[str], device:
 
     for model_key in model_keys:
         model_cfg = MODELS[model_key]
-        # ---- work out which passes still need doing before loading the model ----
+        # Work out which passes still need doing before loading the model
         plan = []
         for dataset_name, sha1, samples, dtype, cfg, scorings in datasets:
             for scoring in scorings:
@@ -1059,9 +999,7 @@ def run_metadata(args, device, gpu_monitor) -> Dict:
     return meta
 
 
-# ============================================================
 # Saving
-# ============================================================
 KEY_COLS = ["Model", "Dataset", "Scoring_Method"]
 
 
@@ -1120,9 +1058,7 @@ def print_summary(df: pd.DataFrame):
         print(f"\nRows with errors: {n_err}")
 
 
-# ============================================================
 # CLI
-# ============================================================
 def main():
     p = argparse.ArgumentParser(description="SLM capability + GPU energy benchmark")
     p.add_argument("--models", nargs="+", default=["phi3-mini"], help='Model keys or "all"')
@@ -1138,8 +1074,8 @@ def main():
     p.add_argument("--scoring", choices=["generative", "loglik", "both"], default="both",
                    help="Scoring for multiple-choice tasks; other tasks are always generative")
     p.add_argument("--mc-max-new-tokens", type=int, default=None,
-                   help="Generation budget for multiple-choice answers (default 8; run 1 used 3)")
-    p.add_argument("--code-max-new-tokens", type=int, default=None, help="default 512 (run 1 used 300)")
+                   help="Generation budget for multiple-choice answers (default 8)")
+    p.add_argument("--code-max-new-tokens", type=int, default=None, help="Generation budget for HumanEval (default 512)")
     p.add_argument("--code-decoding", choices=["greedy", "sample"], default="greedy")
     p.add_argument("--code-temperature", type=float, default=0.2)
     p.add_argument("--no-summ-stops", dest="summ_stops", action="store_false",
@@ -1149,12 +1085,12 @@ def main():
                         "(default: stop there, as lm-eval does)")
     p.add_argument("--code-prompt", choices=["auto", "completion", "instruct", "legacy"], default="auto",
                    help="HumanEval prompt: auto = standard completion prompt with Codex stop sequences for base "
-                        "models, instruction in the chat template for chat/instruct models; legacy = run 1's prompt")
+                        "models, instruction in the chat template for chat/instruct models; legacy = instruction without chat template")
     p.add_argument("--summ-max-chars", type=int, default=1500,
-                   help="Characters of the article kept in the summarization prompt (run 1: 1500)")
+                   help="Characters of the article kept in the summarization prompt")
     p.add_argument("--max-input-tokens", type=int, default=1500)
     p.add_argument("--legacy-templates", action="store_true",
-                   help="Use run 1's hand-written chat templates instead of the tokenizer's own")
+                   help="Use hand-written chat templates instead of the tokenizer's own")
     # energy
     p.add_argument("--energy-window-s", type=float, default=5.0,
                    help="Minimum length of an energy window (counter refreshes ~every 0.1 s)")

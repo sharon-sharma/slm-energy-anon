@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
-# Post-benchmark pipeline: score every task, aggregate energy, compute CPE and
-# the consistency analyses, build the summary JSON and the radar charts.
-# Run from the repo root after the benchmark jobs have copied their
-# benchmark_results_*.csv into $SLM_HOME_DIR/combined_results (default
-# results_final/combined_results).
-#
-# HumanEval executes model-generated code: run this on a compute node / container.
+# Scores every task and builds the metrics from results_final/combined_results.
+# HumanEval scoring executes model-generated code: run it in a container.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

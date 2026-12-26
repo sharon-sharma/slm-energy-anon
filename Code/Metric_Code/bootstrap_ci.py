@@ -62,7 +62,7 @@ TASK_OF = {  # Dataset_Type -> (task label, capability metric, floor)
 ENERGY_COL = "GPU_Energy_Joules_IdleCorrected"
 
 
-# ------------------------------------------------------------------ per-item capability
+# per-item capability
 def cap_loglik(df: pd.DataFrame, dtype: str) -> pd.Series:
     ll = df["LL_Choices"].map(json.loads)
     if dtype == "mmlu":  # options are single letters: acc
@@ -146,7 +146,7 @@ def item_table(df: pd.DataFrame, args) -> pd.DataFrame:
              .agg(energy=(ENERGY_COL, "mean"), cap=("cap", "mean"), runs=("Run_Number", "nunique")))
 
 
-# ------------------------------------------------------------------ bootstrap
+# bootstrap
 def pct(a, lo, hi):
     return np.percentile(a, lo, axis=-1), np.percentile(a, hi, axis=-1)
 

@@ -62,12 +62,12 @@ def extract_answer(text):
     return None
 
 
-# --- Accuracy checker, looped over every model in the results ---
+# Accuracy for every model in the results
 def check_accuracy(results_dir=None, out_path=None):
     """Generative MMLU accuracy.
 
     Reports, per model:
-      mmlu_accuracy         -- run 1's lenient layered-regex extractor (kept for continuity)
+      mmlu_accuracy         -- lenient layered-regex extractor
       mmlu_accuracy_strict  -- the first token of the generation must be A-D
       valid_answer_rate     -- share of generations from which a letter could be extracted (lenient)
       pred_share_A..D       -- distribution of predicted letters (position-bias diagnostic)

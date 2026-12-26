@@ -1,10 +1,8 @@
 """
 Capability-per-Energy (CPE) = capability / mean net GPU energy per sample.
 
-Two capability "protocols" are written side by side so the paper can decide
-later which to report (both use the same energy-per-sample definition, and
-each multiple-choice capability is paired with the energy of the *same*
-inference procedure that produced it):
+Two files are written; each multiple-choice capability is paired with the energy
+of the inference procedure that produced it:
 
   cpe_results.csv          generative protocol  (MC tasks answered by constrained generation)
   cpe_results_loglik.csv   log-likelihood protocol (MC tasks scored by option log-likelihood;
@@ -13,8 +11,7 @@ inference procedure that produced it):
 Each also gets an *_above_floor.csv version that drops model x task rows at
 or below the task's chance / minimum capability floor.
 
-Energy (default): GPU_Net_Energy_per_Sample_J from average_metric_calc.py --
-window-exact for new results, unclipped per-sample for run-1 results.
+Energy: GPU_Net_Energy_per_Sample_J from average_metric_calc.py.
 """
 
 import argparse
@@ -96,7 +93,7 @@ def main():
     ap.add_argument("--metrics-dir", type=str, default=None)
     ap.add_argument("--energy-column", type=str, default=DEFAULT_ENERGY)
     ap.add_argument("--exclude-qa", action="store_true", help="Leave closed-book QA (NQ-Open EM) out")
-    ap.add_argument("--include-qa", action="store_true", help=argparse.SUPPRESS)  # old flag; QA is now on by default
+    ap.add_argument("--include-qa", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--out", type=str, default=None)
     args = ap.parse_args()
 

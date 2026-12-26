@@ -1,13 +1,7 @@
 """
 HumanEval functional correctness (pass@1).
 
-Run 1's scorer exec'd the dataset's `test` string, which only *defines*
-`check(candidate)` and never calls it, so "pass@1" equalled the
-function-defined rate.  It also exec'd the completion without the prompt
-(missing imports such as `from typing import List`) inside a sandbox that had
-no `__import__`, so any `import` line failed.
-
-This scorer follows the official human-eval harness (Chen et al., 2021):
+Follows the official human-eval harness (Chen et al., 2021):
 
     program = prompt + completion + "\\n" + test + "\\n" + f"check({entry_point})"
 
@@ -157,9 +151,8 @@ def defines_entry_point(completion: str, entry_point: str) -> bool:
 
 
 def attach_problems(he: pd.DataFrame, problems: pd.DataFrame) -> pd.DataFrame:
-    """Join each result row to its HumanEval problem.  New results carry
-    Item_ID (= task_id); run-1 results only kept the first 200 characters of
-    the prompt in Input, which is unique across the 164 problems."""
+    """Join each result row to its HumanEval problem by Item_ID (= task_id), or by
+    the start of the prompt for results without Item_ID."""
     he = he.copy()
     if "Item_ID" in he.columns and he["Item_ID"].astype(str).str.startswith("HumanEval/").all():
         return he.merge(problems, left_on="Item_ID", right_on="task_id", how="left")

@@ -10,10 +10,7 @@ from common import paths as slm_paths
 from common.load_results import load_all_benchmark_results
 
 
-# Summarization.csv is the official CNN/DailyMail v3.0.0 test split (built by
-# Datasets/prepare_cnn_dailymail.py): normal, cased text and reference highlights,
-# so ROUGE is computed on the raw generation.  (The stopword-stripped ROUGE variant
-# was only needed for the old pre-processed Kaggle file and has been removed.)
+# ROUGE is computed on the raw generation against the CNN/DailyMail highlights.
 
 
 def compute_rouge_for_model(df: pd.DataFrame) -> dict:

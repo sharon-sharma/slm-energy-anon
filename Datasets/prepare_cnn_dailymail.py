@@ -76,7 +76,7 @@ def main():
         df, sha, files = load_with_datasets(args.revision)
         method = "datasets.load_dataset"
 
-    # ---- verify this is exactly the official test split ----
+    # verify this is exactly the official test split
     expected = set((HERE / "cnn_dailymail_test_ids.txt").read_text().split())
     got = set(df["id"].astype(str))
     if len(df) != N_TEST or got != expected:

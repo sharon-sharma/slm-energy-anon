@@ -41,7 +41,7 @@ def main():
     )
     summary = {}
 
-    # --- energy/latency, by model and by model x dataset ---
+    # energy/latency, by model and by model x dataset
     by_model = load_csv(metrics_dir / "energy_summary_by_model.csv")
     if by_model is not None:
         keys = [c for c in ["Model", "Scoring_Method"] if c in by_model.columns]
@@ -56,7 +56,7 @@ def main():
         summary["by_model_dataset"] = to_nested_dict(by_model_dataset, keys, value_cols)
         summary["datasets"] = sorted(by_model_dataset["Dataset"].unique().tolist())
 
-    # --- capability, per task (each already safely scored by its own script) ---
+    # capability, per task (each already safely scored by its own script)
     task_files = {
         "mmlu_accuracy_by_model": ("accuracy_mmlu.csv", ["mmlu_accuracy", "mmlu_accuracy_strict", "valid_answer_rate"]),
         "mmlu_loglik_accuracy_by_model": ("accuracy_mmlu_loglik.csv", ["acc", "acc_norm"]),
@@ -83,7 +83,7 @@ def main():
                 f"Note: {fname} not found yet -- run its accuracy script first if you want it in the summary."
             )
 
-    # --- capability-per-energy, if CPE.py has already been run ---
+    # capability-per-energy, if CPE.py has already been run
     for key, fname in [("cpe_by_model_task", "cpe_results.csv"), ("cpe_by_model_task_loglik", "cpe_results_loglik.csv")]:
         cpe = load_csv(metrics_dir / fname)
         if cpe is not None:

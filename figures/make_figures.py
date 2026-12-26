@@ -106,7 +106,7 @@ heatmap(g.pivot(index="Model", columns="Task", values="E"), "fig_energy_heatmap"
 heatmap(g.pivot(index="Model", columns="Task", values="Output_Tokens"), "fig_output_tokens",
         "Mean output tokens per item (log scale)", lambda v: f"{v:.0f}" if v >= 10 else f"{v:.1f}")
 
-# ---- net power per model: one dot per task, bar = median ----
+# net power per model: one dot per task, bar = median
 fig, ax = plt.subplots(figsize=(3.45, 0.85 + 0.2 * len(ORDER)))
 for i, m in enumerate(ORDER):
     vals = g[g.Model == m].set_index("Task").NetW.reindex(TASKS)
@@ -120,7 +120,7 @@ ax.tick_params(axis="y", length=0); ax.spines["left"].set_visible(False)
 fig.savefig(OUT / "fig_power.pdf"); fig.savefig(OUT / "fig_power.png"); plt.close(fig)
 
 
-# ---- shared helpers for the two combined scatter plots ----
+# shared helpers for the two combined scatter plots
 import numpy as np
 from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter
 
@@ -144,7 +144,7 @@ def geomean(x):
     return float(np.exp(np.log(x).mean()))
 
 
-# ---- latency per task: one line per model (log scale) ----
+# latency per task: one line per model (log scale)
 # colour by model family (Qwen greens, Llama reds, Gemma purples), one marker per model
 MCOL = {"mobilellm": "#eda100", "tinyllama": "#2a78d6", "olmo-1b": "#e87ba4", "phi3-mini": "#eb6834",
         "qwen3-1.7b": "#6cc04a", "qwen2.5-3b": "#008300", "qwen3-4b": "#00451a",
@@ -174,7 +174,7 @@ ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.45, -0.3), ncol
           handlelength=1.6, columnspacing=0.9, handletextpad=0.35)
 fig.savefig(OUT / "fig_latency.pdf"); fig.savefig(OUT / "fig_latency.png"); plt.close(fig)
 
-# ---- capability vs energy: every model x task in one plot ----
+# capability vs energy: every model x task in one plot
 # Capability in percent: log-likelihood accuracy for MMLU / PIQA / Social IQA, pass@1 for HumanEval,
 # ROUGE-L x 100 for summarization, exact match x 100 for NQ-Open. Energy is the mean net GPU energy per
 # item of the same procedure (log scale). Open markers are at or below the task's capability floor.
@@ -251,7 +251,7 @@ for t in TASKS:
                     ha=ha, va=va, fontsize=5.4, color=INK2,
                     arrowprops=dict(arrowstyle="-", color=INK2, linewidth=0.5, shrinkA=0, shrinkB=3.5) if lead else None)
 fig.savefig(OUT / "fig_pareto.pdf"); fig.savefig(OUT / "fig_pareto.png"); plt.close(fig)
-# ---------------------------------------------------------------- cross-GPU comparison
+# cross-GPU comparison
 # Energy per item on a second GPU against the main one (generative scoring, every model x task).
 # The second results folder is the third argument, or results_final_h100 next to the main folder.
 KEEP = {"fig_energy_heatmap", "fig_output_tokens", "fig_power", "fig_latency", "fig_pareto"}
@@ -287,5 +287,5 @@ if (MET2 / "energy_summary_by_model_dataset.csv").exists() and MET2.resolve() !=
     KEEP.add("fig_gpu_compare")
 for f in OUT.glob("fig_*.*"):
     if f.stem not in KEEP and f.suffix in (".pdf", ".png"):
-        f.unlink()  # figure from an older version of this script
+        f.unlink()
 print("ok", sorted(p.name for p in OUT.glob("*.pdf")))

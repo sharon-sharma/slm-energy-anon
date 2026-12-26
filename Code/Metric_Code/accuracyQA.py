@@ -15,8 +15,7 @@ Normalisation is the SQuAD one (lower-case, strip punctuation and articles,
 collapse whitespace).  The "answer" is the first line of the generation, cut at
 the first sentence end, which matches the benchmark's newline stopping rule.
 
-Older results files (run 1, the annotator-per-row QuestionAnswer.csv without an
-`Answers` column) are still handled: references are then grouped by question.
+Files without an `Answers` column (one answer per row) are grouped by question.
 """
 
 import argparse
@@ -81,7 +80,7 @@ def reference_answers(data: pd.DataFrame):
     by_q = {}
     if "Answers" in data.columns:  # NQ-Open: all accepted answers on one row
         refs = data["Answers"].map(_aliases)
-    else:  # run-1 file: one annotator answer per row
+    else:  # older format: one answer per row
         refs = data["Answer"].map(_aliases)
     for q, rs in zip(data["Question"], refs):
         bucket = by_q.setdefault(_key(q), [])

@@ -8,9 +8,7 @@ from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
 
-# --------------------------------------------------------------------------
 # Dataset configurations
-# --------------------------------------------------------------------------
 DATASET_CONFIGS: Dict[str, Dict] = {
     "code_generation": {
         "description": "HumanEval (164 Python problems, unit-test graded)",
@@ -26,7 +24,7 @@ DATASET_CONFIGS: Dict[str, Dict] = {
         "input_column": "prompt",
         "output_column": "answer",
         "task_type": "multiple_choice",
-        "max_new_tokens": 8,  # generative mode (was a hard-coded 3)
+        "max_new_tokens": 8,  # generative mode
         "multiple_choice": True,
         "num_choices": 4,
     },
@@ -102,15 +100,12 @@ def normalise_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def load_dataset_file(csv_path: str) -> pd.DataFrame:
-    """Read a dataset CSV/TSV.  The separator sniffing and lenient decoding are
-    kept so the run-1 QuestionAnswer.csv (tab separated, not UTF-8 clean) can
-    still be read."""
+    """Read a dataset CSV or TSV (the separator is detected)."""
     last_err = None
     for sep in [",", "\t"]:
         try:
-            # keep_default_na=False: only empty cells are missing.  By default pandas turns the
-            # strings "N/A", "NA", "None", "null", ... into NaN, which silently dropped the NQ-Open
-            # question whose only accepted answer is "N/A" and would blank MMLU options such as "None".
+            # keep_default_na=False: only empty cells are missing, so answers such as
+            # "N/A" or "None" stay text.
             df = pd.read_csv(csv_path, sep=sep, encoding_errors="replace", on_bad_lines="skip",
                              keep_default_na=False, na_values=[""])
             if len(df.columns) > 1:
@@ -120,9 +115,7 @@ def load_dataset_file(csv_path: str) -> pd.DataFrame:
     raise ValueError(f"Could not read {csv_path}: {last_err}")
 
 
-# --------------------------------------------------------------------------
 # Gold labels
-# --------------------------------------------------------------------------
 def gold_index(row: pd.Series, dtype: str) -> Optional[int]:
     """0-based index of the correct choice for multiple-choice tasks."""
     if dtype == "mmlu":
@@ -154,9 +147,7 @@ def item_id(row: pd.Series, dtype: str, dataset_name: str, orig_index: int) -> s
     return f"{dataset_name}:{orig_index}"
 
 
-# --------------------------------------------------------------------------
 # Generation prompts (the "generative" scoring method)
-# --------------------------------------------------------------------------
 _MC_HEADER = (
     "You must answer this multiple-choice question.\n\n"
     "Respond with exactly one {what}.\n"
@@ -221,10 +212,8 @@ def generation_prompt(row: pd.Series, dtype: str, max_input_chars: Optional[int]
     raise ValueError(dtype)
 
 
-# --------------------------------------------------------------------------
 # Log-likelihood requests (the "loglik" scoring method)
 # Formats follow EleutherAI lm-evaluation-harness (zero-shot).
-# --------------------------------------------------------------------------
 def _fmt_subject(s) -> str:
     """'high_school_biology' -> 'high school biology'; missing or empty -> 'general knowledge'."""
     if s is None or (isinstance(s, float) and s != s) or not str(s).strip():
@@ -257,9 +246,7 @@ def supports_loglik(dtype: str) -> bool:
     return DATASET_CONFIGS.get(dtype, {}).get("multiple_choice", False)
 
 
-# --------------------------------------------------------------------------
 # Answer extraction for generative multiple choice (used by scoring scripts)
-# --------------------------------------------------------------------------
 import re
 
 
@@ -271,8 +258,7 @@ def extract_choice_number(text, num_choices: int) -> Optional[int]:
     m = re.search(rf"\b([1-{hi}])\b", t)
     if m:
         return int(m.group(1))
-    # Upper-case only: the legacy scorer also accepted lower-case a/b/c,
-    # which matches the English article "a" inside free text.
+    # Upper-case only: lower-case "a" would match the article in free text.
     letters = "ABC"[:num_choices]
     m = re.search(rf"\b([{letters}])\b", t)
     if m:

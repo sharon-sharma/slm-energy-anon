@@ -48,9 +48,7 @@ except ImportError:  # pragma: no cover - only on machines without NVML
     _NVML_AVAILABLE = False
 
 
-# --------------------------------------------------------------------------
 # Low-level NVML access
-# --------------------------------------------------------------------------
 class GPUMonitor:
     """Thin wrapper around NVML: counter reads, power polling, idle baseline."""
 
@@ -103,7 +101,7 @@ class GPUMonitor:
             f"instantaneous power field: {self.instant_power_supported}"
         )
 
-    # ---------------- properties ----------------
+    # properties
     @property
     def available(self) -> bool:
         return self._handle is not None
@@ -112,7 +110,7 @@ class GPUMonitor:
     def gpu_name(self) -> str:
         return self._name
 
-    # ---------------- raw reads ----------------
+    # raw reads
     def read_counter_mj(self) -> int:
         return int(pynvml.nvmlDeviceGetTotalEnergyConsumption(self._handle))
 
@@ -132,7 +130,7 @@ class GPUMonitor:
     def read_util(self) -> float:
         return float(pynvml.nvmlDeviceGetUtilizationRates(self._handle).gpu)
 
-    # ---------------- counter tick alignment ----------------
+    # counter tick alignment
     def wait_for_counter_tick(self, timeout_s: float = 1.0) -> Tuple[int, float]:
         """Spin until the energy counter changes value; return (value_mJ, time).
 
@@ -171,7 +169,7 @@ class GPUMonitor:
         print(f"Energy counter refresh period (median): {self.counter_update_period_s}")
         return self.counter_update_period_s
 
-    # ---------------- background power polling ----------------
+    # background power polling
     def _poll_loop(self):
         while not self._stop_evt.is_set():
             try:
@@ -184,13 +182,11 @@ class GPUMonitor:
                     self._u.append(u)
             except Exception:
                 pass
-            # Event.wait returns immediately when stop is requested, so
-            # stopping never waits out a sleep (the old 50 ms latency bug).
+            # Event.wait returns as soon as stop is requested.
             self._stop_evt.wait(self.poll_interval_s)
 
     def start_polling(self):
-        # poll_interval_s <= 0 disables polling (then attribution falls back to time shares);
-        # used to check that the polling thread does not slow generation down.
+        # poll_interval_s <= 0 disables polling; attribution then uses time shares.
         if not self.available or self._thread is not None or self.poll_interval_s <= 0:
             return
         with self._lock:
@@ -225,7 +221,7 @@ class GPUMonitor:
             if k:
                 del self._t[:k], self._p[:k], self._u[:k]
 
-    # ---------------- idle baseline ----------------
+    # idle baseline
     def measure_idle_power(self, duration_s: float = 10.0, settle_s: float = 5.0) -> Dict:
         """Idle power with the model resident in memory and no kernels running.
 
@@ -268,9 +264,7 @@ class GPUMonitor:
                 pass
 
 
-# --------------------------------------------------------------------------
 # Pure helpers (no NVML)
-# --------------------------------------------------------------------------
 def integrate_trace(ts: List[float], ps: List[float], t0: float, t1: float,
                     subtract_w: float = 0.0, positive_only: bool = True) -> float:
     """Trapezoidal integral of (P - subtract_w) over [t0, t1] from a sampled
@@ -388,9 +382,7 @@ def attribute_window_energy(window_net_j: float, sample_intervals: List[Tuple[fl
     return [window_net_j * w / s for w in weights], used
 
 
-# --------------------------------------------------------------------------
 # Energy windows
-# --------------------------------------------------------------------------
 class EnergyWindowMeter:
     """Groups consecutive single-sample generations into energy windows.
 

@@ -11,9 +11,8 @@ from common.load_results import load_all_benchmark_results
 
 import numpy as np
 
-# Per-sample energy used for the variance decomposition.  For new (windowed)
-# results this is the attributed per-sample net energy; for run-1 results the
-# unclipped per-sample value is derived on the fly (see average_metric_calc.py).
+# Per-sample energy for the variance decomposition: the attributed per-sample net
+# energy (or, for results without energy windows, see average_metric_calc.py).
 ENERGY_COLUMN_FALLBACKS = [
     "GPU_Energy_Joules_IdleCorrected_Unclipped",
     "GPU_Energy_Joules_IdleCorrected",
@@ -86,7 +85,7 @@ def variance_decomposition(results_dir, out_dir: Path, scoring: str = "generativ
         df = df[(is_mc & (df["Scoring_Method"] == "loglik")) | (~is_mc & (df["Scoring_Method"] == "generative"))]
     df = add_legacy_columns(df)
     if "GPU_Energy_Joules_IdleCorrected_Unclipped" in df.columns and df["Energy_Window_ID"].notna().any():
-        # mixed or new results: use attributed values where windows exist
+        # use attributed values where energy windows exist
         new = df["Energy_Window_ID"].notna()
         df.loc[new, "GPU_Energy_Joules_IdleCorrected_Unclipped"] = df.loc[new, "GPU_Energy_Joules_IdleCorrected"]
     df["Model_x_Dataset"] = df["Model"].astype(str) + "|" + df["Dataset"].astype(str)
